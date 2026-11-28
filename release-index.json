@@ -1,6 +1,15 @@
 {
-  "latest": "v1.0.248",
+  "latest": "v1.0.249",
   "releases": [
+    {
+      "version": "v1.0.249",
+      "build": 249,
+      "storageSchema": 2,
+      "date": "2026-11-28T17:08:16.493Z",
+      "notes": "Show admin Desktop OAuth readiness and one-time setup instructions",
+      "commit": "a72cb2625baf1ee198c72a4f951fcf0961b38477",
+      "notesTh": "แสดงสถานะ OAuth Windows ส่วนกลางจริง พร้อมขั้นตอนตั้งค่าครั้งเดียวและตรวจซ้ำ ไม่แก้การซิงค์หรือรูปภาพ"
+    },
     {
       "version": "v1.0.248",
       "build": 248,
