@@ -37,7 +37,7 @@ test('offline handling stays within the workspace entry points', async () => {
   }
   assert.equal(dispatch('./','cors'),undefined);
 });
-test('archive publication preserves version pins, stable install identity and customer report entries', () => {
+test('archive publication redirects incompatible workspace releases, preserves compatible pins, stable install identity and customer report entries', async () => {
   const cwd=mkdtempSync(path.join(tmpdir(),'proelite-archive-'));
   const archive=path.join(cwd,'archive');
   const git=execFileSync('git',['rev-parse','--absolute-git-dir'],{encoding:'utf8'}).trim();
@@ -45,7 +45,12 @@ test('archive publication preserves version pins, stable install identity and cu
     mkdirSync(path.join(cwd,'scripts'));
     const launcher=readFileSync('scripts/pages-launcher.html','utf8');
     writeFileSync(path.join(cwd,'scripts/pages-launcher.html'),launcher);
-    for (const build of ['1','2']) {
+    // Historical build 54 was authenticated but opens IndexedDB at version 1.
+    const oldDir=path.join(archive,'versions','v1.0.54');
+    mkdirSync(oldDir,{recursive:true});
+    writeFileSync(path.join(oldDir,'index.html'),'old immutable application');
+    writeFileSync(path.join(archive,'release-index.json'),JSON.stringify({latest:'v1.0.54',releases:[{version:'v1.0.54',build:54,storageSchema:2}]}));
+    for (const build of ['218','219']) {
       const dist=path.join(cwd,'dist');
       rmSync(dist,{recursive:true,force:true}); mkdirSync(dist);
       writeFileSync(path.join(dist,'index.html'),'<link rel="manifest" href="./proelite.webmanifest">');
@@ -54,12 +59,30 @@ test('archive publication preserves version pins, stable install identity and cu
     }
     const read=name=>readFileSync(path.join(cwd,'dist',name),'utf8');
     assert.equal(read('index.html'),launcher);
-    assert.equal(JSON.parse(read('release-index.json')).latest,'v1.0.2');
-    for (const release of ['v1.0.1','v1.0.2']) {
+    const published=JSON.parse(read('release-index.json'));
+    assert.equal(published.latest,'v1.0.219');
+    assert.deepEqual(published.releases.map(r=>r.version),['v1.0.219','v1.0.218']);
+    for (const release of ['v1.0.218','v1.0.219']) {
       assert.match(read('versions/'+release+'/index.html'),/href="\.\.\/\.\.\/proelite.webmanifest"/);
-      assert.equal(read('versions/'+release+'/r.html'),'viewer2');
     }
-    assert.ok(existsSync(path.join(archive,'versions/v1.0.1/index.html')));
+    assert.match(read('versions/v1.0.54/index.html'),/url=\.\.\/\.\.\//);
+    for(const release of ['v1.0.54','v1.0.218','v1.0.219']){
+      for(const viewer of ['r.html','customer-report.html'])assert.equal(read('versions/'+release+'/'+viewer),'viewer219');
+    }
+    assert.equal(readFileSync(path.join(oldDir,'index.html'),'utf8'),'old immutable application');
+    // The launcher must discard an unsafe remembered pin without touching workspace data.
+    const script=launcher.match(/<script>([\s\S]*?)<\/script>/)[1];
+    for(const [initial,expected] of [['v1.0.54','v1.0.219'],['v1.0.218','v1.0.218']]){
+      let pinned=initial,destination='';
+      await vm.runInNewContext(script,{
+        fetch:async()=>({ok:true,json:async()=>published}),
+        localStorage:{getItem:key=>{assert.equal(key,'tis_preferred_release_v1');return pinned;},setItem:(key,value)=>{assert.equal(key,'tis_preferred_release_v1');pinned=value;}},
+        location:{replace:value=>{destination=value;}},
+        document:{getElementById:()=>({textContent:''})}
+      });
+      assert.equal(pinned,expected);
+      assert.equal(destination,'./versions/'+expected+'/');
+    }
   } finally { rmSync(cwd,{recursive:true,force:true}); }
 });
 
