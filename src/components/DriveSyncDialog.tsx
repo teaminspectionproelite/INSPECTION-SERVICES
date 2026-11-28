@@ -209,6 +209,19 @@ export function DriveSyncDialog({userId,lang,visible,paused,canAutoRestore,onClo
  const tr=(th:string,en:string)=>lang==='en'?en:th;
  const [configBusy,setConfigBusy]=useState(false);
  const [configNotice,setConfigNotice]=useState('');
+ const [desktopSetup,setDesktopSetup]=useState<'checking'|'missing'|'configured'|'unavailable'>('checking');
+ const [desktopSetupAttempt,setDesktopSetupAttempt]=useState(0);
+ useEffect(()=>{
+  if(!isAdmin||!visible||configBusy)return;
+  const controller=new AbortController();
+  setDesktopSetup('checking');
+  void fetchDesktopConfig(apiUrl,publicKey,sessionToken,controller.signal).then(()=>{
+   if(!controller.signal.aborted)setDesktopSetup('configured');
+  }).catch(e=>{
+   if(!controller.signal.aborted)setDesktopSetup(e instanceof Error&&e.message==='CONFIG_REQUIRED'?'missing':'unavailable');
+  });
+  return()=>controller.abort();
+ },[isAdmin,visible,configBusy,apiUrl,publicKey,sessionToken,desktopSetupAttempt]);
  async function configureDesktop(file:File){
   if(!isAdmin||configBusy||busy)return;
   setConfigBusy(true);setConfigNotice('');
@@ -642,6 +655,19 @@ export function DriveSyncDialog({userId,lang,visible,paused,canAutoRestore,onClo
  {isAdmin&&<details className="mt-2 text-xs border border-slate-300 rounded p-2">
   <summary className="cursor-pointer font-semibold">{tr('ตั้งค่า Google ส่วนกลาง (Admin ทำครั้งเดียว)','Shared Google setup (admin, one time)')}</summary>
   <p className="mt-2">{tr('เลือกไฟล์ OAuth Client แบบ Desktop app จาก Google Cloud โปรเจกต์เดิม ไม่ใช่ JSON แฟ้มงานหรือ service account หลังบันทึก ทุกเครื่อง Windows ที่มี License จะรับการตั้งค่าเอง','Select the Desktop app OAuth client JSON from the original Google Cloud project, not a project backup or service account. Licensed Windows clients receive the configuration automatically.')}</p>
+  <div className="mt-2 rounded border border-slate-200 bg-white p-2 space-y-1">
+   <p role="status" aria-live="polite" className={'font-semibold '+(desktopSetup==='configured'?'text-emerald-700':desktopSetup==='checking'?'text-slate-600':'text-amber-700')}>
+    {desktopSetup==='configured'?tr('บันทึก OAuth ส่วนกลางแล้ว — ยังต้องทดสอบยืนยัน Google บน Windows','Shared OAuth configuration saved — Windows authorization test still required'):desktopSetup==='missing'?tr('ยังไม่ได้ตั้งค่า OAuth Desktop ส่วนกลาง','Shared Desktop OAuth is not configured'):desktopSetup==='checking'?tr('กำลังตรวจสอบการตั้งค่าส่วนกลาง…','Checking shared configuration…'):tr('ตรวจสอบการตั้งค่าไม่ได้ กรุณาตรวจสิทธิ์และอินเทอร์เน็ต','Cannot check configuration. Check license and connection.')}
+   </p>
+   <button type="button" disabled={busy||configBusy||desktopSetup==='checking'} onClick={()=>setDesktopSetupAttempt(n=>n+1)} className="text-blue-700 underline disabled:opacity-50">{tr('ตรวจสอบสถานะอีกครั้ง','Check status again')}</button>
+  </div>
+  <ol className="mt-2 list-decimal pl-5 space-y-1">
+   <li>{tr('เปิด Google Cloud Console ด้วยบัญชีเจ้าของโปรเจกต์เดิม หมายเลข 386487455938','Open Google Cloud Console using the owner account for the original project number 386487455938.')}{!hasNativeDriveBridge()&&<> · <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">{tr('เปิดหน้าตั้งค่า','Open credentials')}</a></>}</li>
+   <li>{tr('สร้าง OAuth client ID เลือก Desktop app ตั้งชื่อ ProElite Inspection Windows','Create an OAuth client ID, choose Desktop app, name it ProElite Inspection Windows.')}</li>
+   <li>{tr('ดาวน์โหลด JSON แล้วเลือกไฟล์ด้านล่างครั้งเดียวจากบัญชี Admin','Download the JSON and select it below once using the admin account.')}</li>
+   <li>{tr('เปิดตัวติดตั้ง Windows รุ่นล่าสุด กดยืนยัน Google แล้วทดสอบอ่านข้อมูลเดิมก่อนส่งงานขึ้น Drive','Open the latest Windows installer, authorize Google, and verify existing backups before uploading work.')}</li>
+  </ol>
+  {hasNativeDriveBridge()&&<p className="mt-1 text-slate-600">{tr('การตั้งค่า Google Cloud สำหรับ Admin ทำผ่านเว็บเบราว์เซอร์ปกติเท่านั้น ไม่ต้องทำบนเครื่องผู้ซื้อ','Admin Cloud setup is performed in a normal browser; buyers do not need to do this.')}</p>}
   <label className="block mt-2 font-semibold">{tr('เลือกไฟล์ OAuth Desktop JSON','Choose Desktop OAuth JSON')}<input type="file" accept=".json,application/json" disabled={busy||configBusy} className="block w-full mt-1" onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void configureDesktop(f);}}/></label>
   {configBusy&&<p role="status">{tr('กำลังบันทึกการตั้งค่า…','Saving configuration…')}</p>}{configNotice&&<p role="status" className="mt-2">{configNotice}</p>}
  </details>}
