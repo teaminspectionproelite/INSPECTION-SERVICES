@@ -1,6 +1,15 @@
 {
-  "latest": "v1.0.246",
+  "latest": "v1.0.248",
   "releases": [
+    {
+      "version": "v1.0.248",
+      "build": 248,
+      "storageSchema": 2,
+      "date": "2026-11-28T16:46:41.725Z",
+      "notes": "Update archive regression fixtures for IndexedDB v2 release boundary",
+      "commit": "731e8eb99fc9884f41a107e4ed58e9f58b388b7c",
+      "notesTh": "แก้ชุดทดสอบ Build ให้ตรวจการเปลี่ยนเส้นทางรุ่นเก่าและรักษาลิงก์รายงานลูกค้า"
+    },
     {
       "version": "v1.0.246",
       "build": 246,
