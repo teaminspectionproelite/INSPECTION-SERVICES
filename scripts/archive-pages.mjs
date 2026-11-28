@@ -24,7 +24,11 @@ if(!fs.existsSync(dest)){
 for(const release of releases){if(release.version==='v1.0.37'&&!release.notesTh)release.notesTh='แก้กรอบรายงาน Excel ขนาด A4 ถูกตัดด้านขวา โดยปรับให้พอดีกระดาษและกำหนดสเกลพิมพ์';}
 releases.sort((a,b)=>b.build-a.build);
 if(!releases.length)throw Error('No releases');
-const compatible=releases.filter(r=>r.storageSchema===2);
+// Build 218 upgraded the existing account IndexedDB to version 2 with chunked records.
+// Earlier authenticated bundles open that same database at version 1 and cannot safely read it.
+const MIN_WORKSPACE_BUILD=218;
+const canOpenWorkspace=r=>r.storageSchema===2&&r.build>=MIN_WORKSPACE_BUILD;
+const compatible=releases.filter(canOpenWorkspace);
 if(!compatible.length)throw Error('No authenticated releases');
 const manifest={latest:compatible[0].version,releases};
 fs.writeFileSync(index,JSON.stringify(manifest,null,2)+'\n');
@@ -41,8 +45,10 @@ for(const release of releases){
 }
 removeLegacyPrototypes('dist');removePublishedMaps('dist');
 for(const release of compatible)fs.cpSync(path.join(versions,release.version),path.join('dist/versions',release.version),{recursive:true});
-// Retain old unauthenticated builds in the archive, not the public Pages site.
-for(const release of releases.filter(r=>r.storageSchema!==2)){
+// Keep incompatible historical app bundles in the release archive branch (not in Pages).
+// Their old entry URLs redirect to the root launcher, whose manifest excludes unsafe pins.
+// Preserve historical customer-report URLs for authenticated releases.
+for(const release of releases.filter(r=>!canOpenWorkspace(r))){
  const oldPath=path.join('dist/versions',release.version);fs.mkdirSync(oldPath,{recursive:true});
  fs.writeFileSync(path.join(oldPath,'index.html'),'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../../"><p>กรุณาเข้าสู่ระบบผ่าน <a href="../../">เว็บไซต์หลัก</a></p>');
 }
@@ -50,4 +56,4 @@ fs.writeFileSync('dist/release-index.json',JSON.stringify({latest:manifest.lates
 fs.copyFileSync('scripts/pages-launcher.html','dist/index.html');
 // Customer links are separate from immutable application builds. Serve the current
 // hardened viewer at existing paths too, retaining each URL fragment and expiry.
-for(const release of compatible){for(const viewer of ['r.html','customer-report.html'])fs.copyFileSync(path.join('dist',viewer),path.join('dist/versions',release.version,viewer));}
+for(const release of releases.filter(r=>r.storageSchema===2)){for(const viewer of ['r.html','customer-report.html'])fs.copyFileSync(path.join('dist',viewer),path.join('dist/versions',release.version,viewer));}
