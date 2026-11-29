@@ -1591,6 +1591,8 @@ export const ApiKeyGuideModal: React.FC<ApiKeyGuideModalProps> = ({
   onGoToSettings,
 }) => {
   const t = UI_TEXT[lang];
+  const [copied,setCopied]=React.useState(false);
+  const helpUrl='https://aistudio.google.com/app/apikey';
 
   return (
     <div
@@ -1633,6 +1635,11 @@ export const ApiKeyGuideModal: React.FC<ApiKeyGuideModalProps> = ({
             <ExternalLink className="w-4 h-4" />
             {t.apiKeyGuideOpenLinkBtn}
           </a>
+          <div className="rounded-lg border border-slate-200 p-3 space-y-2">
+            <p className="text-xs text-slate-600">{lang==='th'?'หากโปรแกรมไม่เปิดเว็บ ให้คัดลอกลิงก์นี้ไปเปิดใน Chrome หรือ Edge แล้วกลับมาตั้งค่า API Key ในโปรแกรม':'If the app cannot open the page, copy this link into your browser, then return to set your API key.'}</p>
+            <input readOnly aria-label="Google AI Studio URL" value={helpUrl} onFocus={e=>e.currentTarget.select()} className="block w-full rounded border px-2 py-1 text-xs"/>
+            <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(helpUrl);setCopied(true);}catch{setCopied(false);}}} className="rounded-lg border px-3 py-2 text-xs font-semibold">{copied?(lang==='th'?'คัดลอกแล้ว':'Copied'):(lang==='th'?'คัดลอกลิงก์':'Copy link')}</button>
+          </div>
         </div>
 
         <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
