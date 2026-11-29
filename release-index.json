@@ -1,6 +1,14 @@
 {
-  "latest": "v1.0.254",
+  "latest": "v1.0.255",
   "releases": [
+    {
+      "version": "v1.0.255",
+      "build": 255,
+      "storageSchema": 2,
+      "date": "2026-11-29T03:50:37.616Z",
+      "notes": "Support workspace version updates before login without requiring account backup",
+      "commit": "148673a712f102c8cb4e786a0083a7802bf362cd"
+    },
     {
       "version": "v1.0.254",
       "build": 254,
