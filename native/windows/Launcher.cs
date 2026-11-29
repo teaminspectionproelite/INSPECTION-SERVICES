@@ -115,6 +115,35 @@ internal static class Launcher
             }
             catch { core.PostWebMessageAsString("proelite-device-error"); }
         }
+        // Keep browser-native text editing commands, including password-field
+        // restrictions, without exposing browser navigation or developer tools.
+        private static bool IsTextEditCommand(string name)
+        {
+            switch (name)
+            {
+                case "cut": case "copy": case "paste": case "pasteAndMatchStyle":
+                case "selectAll": case "undo": case "redo": return true;
+                default: return false;
+            }
+        }
+        private static void RestrictContextMenu(CoreWebView2ContextMenuRequestedEventArgs e)
+        {
+            // Fail closed: only enable a menu after every item has been checked.
+            e.Handled = true;
+            try
+            {
+                var target = e.ContextMenuTarget;
+                if (!target.IsEditable || !target.IsRequestedForMainFrame || !WorkspaceUri(target.PageUri)) return;
+                var items = e.MenuItems;
+                for (int i = items.Count - 1; i >= 0; i--)
+                {
+                    if (items[i].Kind != CoreWebView2ContextMenuItemKind.Command ||
+                        !IsTextEditCommand(items[i].Name)) items.RemoveAt(i);
+                }
+                if (items.Count > 0) e.Handled = false;
+            }
+            catch { e.Handled = true; }
+        }
         private async Task InitializeAsync()
         {
             try
@@ -127,6 +156,8 @@ internal static class Launcher
                 var core = view.CoreWebView2;
                 core.Settings.AreDevToolsEnabled = false;
                 core.Settings.AreDefaultContextMenusEnabled = false;
+                core.ContextMenuRequested += (s,e) => RestrictContextMenu(e);
+                core.Settings.AreDefaultContextMenusEnabled = true;
                 core.Settings.IsStatusBarEnabled = false;
                 core.Settings.AreBrowserAcceleratorKeysEnabled = false;
                 core.NavigationStarting += (s,e) => { if (!WorkspaceUri(e.Uri)) e.Cancel = true; else if(driveAuthorization!=null) driveAuthorization.Cancel(); };
