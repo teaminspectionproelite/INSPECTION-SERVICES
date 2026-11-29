@@ -1,6 +1,15 @@
 {
-  "latest": "v1.0.257",
+  "latest": "v1.0.258",
   "releases": [
+    {
+      "version": "v1.0.258",
+      "build": 258,
+      "storageSchema": 2,
+      "date": "2026-11-29T04:02:35.426Z",
+      "notes": "Cover migration from old pins without login update control",
+      "commit": "40f62911f47f730f48d099f981f723b850499323",
+      "notesTh": "เพิ่มทดสอบการเปิดรุ่นใหม่ครั้งเดียวบนเว็บและโปรแกรมติดตั้ง พร้อมรักษารุ่นที่มีปุ่มอัปเดตแล้ว"
+    },
     {
       "version": "v1.0.257",
       "build": 257,
