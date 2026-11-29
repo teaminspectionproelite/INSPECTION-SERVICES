@@ -103,11 +103,21 @@ export default function AccountWorkspace(){
  async function changePassword(oldPassword:string,newPassword:string){
    const current=live.current;
    if(!current?.user.email)throw Error('กรุณาเข้าสู่ระบบใหม่');
-   const fresh=await request<Session>('/auth/v1/token?grant_type=password',undefined,{email:current.user.email,password:oldPassword});
+   let fresh:Session;
+   try{fresh=await request<Session>('/auth/v1/token?grant_type=password',undefined,{email:current.user.email,password:oldPassword});}
+   catch(e){if(e instanceof Error&&e.message.includes('400'))throw Error('ยืนยันรหัสผ่านเดิมไม่สำเร็จ');throw e;}
    if(!fresh?.access_token||fresh.user?.id!==current.user.id||live.current!==current)throw Error('ยืนยันรหัสผ่านเดิมไม่สำเร็จ');
    try{
      const response=await fetch(API+'/auth/v1/user',{method:'PUT',headers:{apikey:PUBLIC_KEY,Authorization:'Bearer '+fresh.access_token,'Content-Type':'application/json'},body:JSON.stringify({password:newPassword}),cache:'no-store',signal:AbortSignal.timeout(15000)});
-     if(!response.ok)throw Error('เปลี่ยนรหัสผ่านไม่สำเร็จ กรุณาตรวจสอบเงื่อนไขรหัสผ่านแล้วลองใหม่');
+     if(!response.ok){
+       const data=await response.json().catch(()=>({}));
+       const code=data.code||data.error_code;
+       if(code==='same_password')throw Error(lang==='en'?'Choose a different password.':'รหัสใหม่ต้องไม่เหมือนรหัสเดิม');
+       if(code==='weak_password'||response.status===422)throw Error(lang==='en'?'Password does not meet the security requirements.':'รหัสใหม่ไม่ตรงตามเงื่อนไขความปลอดภัย');
+       if(code==='reauthentication_needed')throw Error(lang==='en'?'Please sign in again before changing your password.':'กรุณาเข้าสู่ระบบใหม่ก่อนเปลี่ยนรหัสผ่าน');
+       if(response.status===429)throw Error('เรียกใช้งานบ่อยเกินไป กรุณาลองใหม่');
+       throw Error('เปลี่ยนรหัสผ่านไม่สำเร็จ กรุณาตรวจสอบเงื่อนไขรหัสผ่านแล้วลองใหม่');
+     }
    }finally{
      // Revoke only the additional reauthentication session; do not reload or discard the workspace.
      try{await fetch(API+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:PUBLIC_KEY,Authorization:'Bearer '+fresh.access_token},signal:AbortSignal.timeout(5000)});}catch{}
@@ -181,6 +191,13 @@ export default function AccountWorkspace(){
  const r=await fetch(API+'/functions/v1/inspection-delete-customer',{method:'POST',headers:{apikey:PUBLIC_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(40000)});
  const data=await r.json().catch(()=>({}));
  if(!r.ok||data.deleted!==true)throw Error(data.access_revoked?'ระงับสิทธิ์แล้ว แต่ยังยืนยันการลบไม่ได้ กรุณารีเฟรชรายชื่อก่อนลองใหม่':r.status===401||r.status===403?'ไม่มีสิทธิ์ลบบัญชี':r.status===409?'บัญชีหรืออีเมลยืนยันไม่ตรงกัน กรุณารีเฟรช':'ยังยืนยันการลบไม่ได้ กรุณารีเฟรชรายชื่อก่อนลองใหม่');
+ }} resetCustomer={async body=>{
+ const r=await fetch(API+'/functions/v1/inspection-reset-customer-password',{method:'POST',headers:{apikey:PUBLIC_KEY,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(50000)});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok||data.updated!==true||data.user_id!==body.user_id){
+  const errors:Record<string,string>={REAUTH:'รหัสผ่าน Admin ไม่ถูกต้องหรือยืนยันตัวตนไม่สำเร็จ',ADMIN:'ไม่มีสิทธิ์ Admin',ADMIN_TARGET:'ไม่สามารถตั้งรหัสของผู้ดูแลจากเมนูนี้ได้',TARGET:'บัญชีหรืออีเมลยืนยันไม่ตรงกัน',PASSWORD:'รหัสใหม่ไม่ตรงตามเงื่อนไขความปลอดภัย',INPUT:'ตรวจสอบข้อมูลและรหัสผ่าน',AUTH:'กรุณาเข้าสู่ระบบใหม่'};
+  throw Error(r.status===429?'เรียกใช้งานบ่อยเกินไป กรุณาลองใหม่':errors[data.error]||'ยังยืนยันการตั้งรหัสไม่สำเร็จ กรุณาตรวจสอบก่อนลองใหม่');
+ }
  }} onClose={()=>setAdminOpen(false)}/>}
  </>;
 }
