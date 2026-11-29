@@ -13,22 +13,47 @@ const API='https://geleptwbxjoumxyxbhqa.supabase.co';
 const PUBLIC_KEY="sb_publishable_v-AeQKI2OT9QRGVP1HVHbQ_STCiFAnk";
 type Session={access_token:string;refresh_token?:string;expires_at?:number;expires_in?:number;user:{id:string;email?:string}};
 const SESSION_KEY='tis_auth_tab_session_v1';
-function clearSession(){try{sessionStorage.removeItem(SESSION_KEY);}catch{}}
-function remember(s:Session):Session{
+const REMEMBER_KEY='tis_auth_remember_session_v1';
+const REMEMBER_TTL=7*24*60*60*1000;
+type Remembered={session:Session;until:number};
+function clearRemember(){try{localStorage.removeItem(REMEMBER_KEY);}catch{}}
+function clearSession(){try{sessionStorage.removeItem(SESSION_KEY);}catch{}clearRemember();}
+function validSession(s:Session|null):s is Session{return !!s&&typeof s.access_token==='string'&&typeof s.refresh_token==='string'&&Number.isFinite(s.expires_at)&&typeof s.user?.id==='string';}
+function readRemembered():Remembered|null{
+ try{const data=JSON.parse(localStorage.getItem(REMEMBER_KEY)||'null');if(!data)return null;
+  if(!validSession(data.session)||!Number.isFinite(data.until)||data.until<=Date.now()||data.until>Date.now()+REMEMBER_TTL){clearRemember();return null;}
+  return data;
+ }catch{return null;}
+}
+function remember(s:Session,enable=false):Session{
  const expiry=s.expires_at||(s.expires_in?Math.floor(Date.now()/1000)+s.expires_in:0);
  const saved={...s,expires_at:expiry};
- if(saved.refresh_token&&expiry){try{sessionStorage.setItem(SESSION_KEY,JSON.stringify({access_token:saved.access_token,refresh_token:saved.refresh_token,expires_at:expiry,user:{id:saved.user.id,email:saved.user.email}}));}catch{}}
+ if(saved.refresh_token&&expiry){
+  const minimal={access_token:saved.access_token,refresh_token:saved.refresh_token,expires_at:expiry,user:{id:saved.user.id,email:saved.user.email}};
+  try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(minimal));}catch{}
+  const previous=readRemembered();
+  if(enable||previous?.session.user.id===s.user.id){
+   try{localStorage.setItem(REMEMBER_KEY,JSON.stringify({session:minimal,until:enable?Date.now()+REMEMBER_TTL:previous!.until}));}catch{}
+  }
+ }
  return saved;
 }
 function readSession():Session|null{
- try{const s=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');return s&&typeof s.access_token==='string'&&typeof s.refresh_token==='string'&&Number.isFinite(s.expires_at)&&typeof s.user?.id==='string'?s:null;}catch{return null;}
+ try{const s=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');if(validSession(s))return s;}catch{}
+ return readRemembered()?.session??null;
 }
 async function refreshIfNeeded(s:Session):Promise<Session>{
  if(s.expires_at&&s.expires_at>Math.floor(Date.now()/1000)+120)return s;
- if(!s.refresh_token)throw Error('เซสชันหมดอายุ');
- const next=await request<Session>('/auth/v1/token?grant_type=refresh_token',undefined,{refresh_token:s.refresh_token});
- if(!next?.access_token||!next.refresh_token||next.user?.id!==s.user.id)throw Error('ยืนยันเซสชันไม่สำเร็จ');
- return remember(next);
+ const refresh=async()=>{
+  const shared=readRemembered()?.session;
+  const source=shared?.user.id===s.user.id?shared:s;
+  if(source.expires_at&&source.expires_at>Math.floor(Date.now()/1000)+120)return source;
+  if(!source.refresh_token)throw Error('เซสชันหมดอายุ');
+  const next=await request<Session>('/auth/v1/token?grant_type=refresh_token',undefined,{refresh_token:source.refresh_token});
+  if(!next?.access_token||!next.refresh_token||next.user?.id!==s.user.id)throw Error('ยืนยันเซสชันไม่สำเร็จ');
+  return remember(next);
+ };
+ return navigator.locks?navigator.locks.request('tis-auth-refresh:'+s.user.id,refresh):refresh();
 }
 async function request<T>(path:string,token?:string,body?:unknown):Promise<T>{
  const headers:Record<string,string>={apikey:PUBLIC_KEY,'Content-Type':'application/json'};
@@ -47,6 +72,7 @@ export default function AccountWorkspace(){
  const changeLang=(next:AppLanguage)=>{setLang(next);saveUiLanguage(next);};
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const [session,setSession]=useState<Session|null>(null),[blocked,setBlocked]=useState(false),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[storage,setStorage]=useState(workspaceStatus);
+ const [rememberLogin,setRememberLogin]=useState(false);
  const [downloadsOpen,setDownloadsOpen]=useState(false),[canDownload,setCanDownload]=useState(false);
  const [activationCode,setActivationCode]=useState('');
  const [legacyNotice,setLegacyNotice]=useState('');
@@ -63,14 +89,14 @@ export default function AccountWorkspace(){
  const [restoring,setRestoring]=useState(()=>!!readSession());
  const restoreStarted=useRef(false),closing=useRef(false);
  const inFlight=useRef<Promise<void>|null>(null);
- async function enterWorkspace(s:Session){
+ async function enterWorkspace(s:Session,rememberDevice=false){
    if(!await allowed(s.access_token)){clearSession();throw Error('บัญชียังไม่ได้รับสิทธิ์ หรือสิทธิ์หมดอายุ/ถูกระงับ กรุณาติดต่อผู้ดูแลเพื่อรับรหัสลงทะเบียน');}
    const admin=(await request<boolean>('/rest/v1/rpc/inspection_is_admin',s.access_token,{}))===true;
    const downloads=await downloadAccess(s.access_token);
    await openWorkspace(s.user.id);
    setCanDownload(downloads);
    if(admin){try{const count=await importLegacyAdminProjects(s.user.id,admin);if(count>0)setLegacyNotice('นำเข้าแฟ้มก่อนมีระบบ Login จำนวน '+count+' แฟ้ม เข้าพื้นที่ Admin แล้ว');}catch{setLegacyNotice('ยังนำเข้าแฟ้มเก่าไม่สำเร็จ ข้อมูลต้นฉบับยังอยู่ กรุณาสำรองข้อมูลหรือติดต่อผู้ดูแล');}}
-   const saved=remember(s);live.current=saved;setSession(saved);setBlocked(false);setIsAdmin(admin);setAdminOpen(false);
+   const saved=remember(s,rememberDevice);live.current=saved;setSession(saved);setBlocked(false);setIsAdmin(admin);setAdminOpen(false);
  }
  useEffect(()=>{
    if(restoreStarted.current)return;restoreStarted.current=true;
@@ -96,7 +122,7 @@ export default function AccountWorkspace(){
        catch{throw Error('เปิดใช้งานรหัสไม่สำเร็จ: ตรวจสอบว่ารหัสตรงกับบัญชีนี้ ยังไม่ถูกใช้ และไม่หมดอายุ หากเคยใช้แล้วให้เข้าสู่ระบบโดยไม่กรอกรหัส');}
        setActivationCode('');
      }
-     await enterWorkspace(s);
+     await enterWorkspace(s,rememberLogin);
    }catch(e){setError(e instanceof Error?e.message:'เข้าสู่ระบบไม่สำเร็จ');}
    finally{setBusy(false);setPassword('');}
  }
@@ -118,6 +144,7 @@ export default function AccountWorkspace(){
        if(response.status===429)throw Error('เรียกใช้งานบ่อยเกินไป กรุณาลองใหม่');
        throw Error('เปลี่ยนรหัสผ่านไม่สำเร็จ กรุณาตรวจสอบเงื่อนไขรหัสผ่านแล้วลองใหม่');
      }
+     clearRemember();
    }finally{
      // Revoke only the additional reauthentication session; do not reload or discard the workspace.
      try{await fetch(API+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:PUBLIC_KEY,Authorization:'Bearer '+fresh.access_token},signal:AbortSignal.timeout(5000)});}catch{}
@@ -170,6 +197,7 @@ export default function AccountWorkspace(){
  <div className="flex items-center gap-3"><img className="rounded-xl" src={new URL("product-icons/home-192.png",appRoot).href} width="48" height="48" alt=""/><h1 className="text-xl font-bold text-blue-950">ProElite Inspection</h1></div><p className="text-sm text-slate-600">{tr("เข้าสู่ระบบเพื่อเปิดพื้นที่งานส่วนตัวบนอุปกรณ์นี้","Sign in to open your private workspace on this device.")}</p>
  <form onSubmit={login} className="space-y-3"><label className="block text-sm font-medium">{tr("อีเมล","Email")}<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} className="block w-full border rounded-lg p-2 mt-1"/></label>
  <label className="block text-sm font-medium">{tr("รหัสผ่าน","Password")}<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} className="block w-full border rounded-lg p-2 mt-1"/></label>
+ <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-blue-800" checked={rememberLogin} disabled={busy} onChange={e=>setRememberLogin(e.target.checked)}/><span>{tr('จดจำรหัสผ่าน','Remember me')}<span className="block text-xs text-slate-500 mt-0.5">{tr('คงสถานะเข้าสู่ระบบบนเครื่องส่วนตัวนี้สูงสุด 7 วัน ไม่เก็บรหัสผ่านจริง','Stay signed in on this private device for up to 7 days. Your password is not stored.')}</span></span></label>
  <details className="border border-slate-200 rounded-lg p-3"><summary className="cursor-pointer text-sm font-semibold text-blue-800">{tr("มีรหัสลงทะเบียน / ต่ออายุ License","Have an activation / renewal code?")}</summary><label className="block text-sm font-medium mt-3">{tr("รหัสลงทะเบียน","License code")}<input autoComplete="off" spellCheck={false} value={activationCode} onChange={e=>setActivationCode(e.target.value)} placeholder="TIP-..." className="block w-full border rounded-lg p-2 mt-1"/></label><p className="text-xs text-slate-500 mt-2">{tr("กรอกเฉพาะครั้งแรกที่เปิดใช้งานหรือต่ออายุ รหัสใช้ได้ครั้งเดียวและผูกกับบัญชีของคุณ","Enter a code only when activating or renewing. Each code is single-use and linked to your account.")}</p></details>
  <button disabled={busy} className="w-full bg-blue-800 text-white font-bold p-3 rounded-lg disabled:opacity-50">{busy?tr('กำลังตรวจสอบ…','Verifying…'):tr('เข้าสู่ระบบ','Sign in')}</button></form>
  <a href={resetUrl} className="block text-center text-sm text-blue-700 underline">{tr("ลืมรหัสผ่าน?","Forgot password?")}</a>
