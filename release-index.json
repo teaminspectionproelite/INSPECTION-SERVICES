@@ -1,6 +1,14 @@
 {
-  "latest": "v1.0.249",
+  "latest": "v1.0.250",
   "releases": [
+    {
+      "version": "v1.0.250",
+      "build": 250,
+      "storageSchema": 2,
+      "date": "2026-11-29T03:40:26.291Z",
+      "notes": "Add protected admin customer password reset endpoint",
+      "commit": "22cc179ffa822f9af6b2c4bb4ac696b4af5d4191"
+    },
     {
       "version": "v1.0.249",
       "build": 249,
