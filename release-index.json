@@ -1,6 +1,15 @@
 {
-  "latest": "v1.0.256",
+  "latest": "v1.0.257",
   "releases": [
+    {
+      "version": "v1.0.257",
+      "build": 257,
+      "storageSchema": 2,
+      "date": "2026-11-29T04:00:31.365Z",
+      "notes": "Migrate old pinned app versions to a release with pre-login update controls",
+      "commit": "cb1b9ce7476379a32492b7b98f83f3baa1d54d19",
+      "notesTh": "เปิดรุ่นล่าสุดอัตโนมัติครั้งเดียวสำหรับเครื่องที่จำรุ่นเก่ากว่า v1.0.256 ไม่ลบแฟ้มงานและคงสิทธิ์เลือกอัปเดตภายหลัง"
+    },
     {
       "version": "v1.0.256",
       "build": 256,
