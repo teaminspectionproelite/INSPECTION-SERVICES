@@ -14,15 +14,18 @@ const PUBLIC_KEY="sb_publishable_v-AeQKI2OT9QRGVP1HVHbQ_STCiFAnk";
 type Session={access_token:string;refresh_token?:string;expires_at?:number;expires_in?:number;user:{id:string;email?:string}};
 const SESSION_KEY='tis_auth_tab_session_v1';
 const REMEMBER_KEY='tis_auth_remember_session_v1';
-const REMEMBER_TTL=7*24*60*60*1000;
-type Remembered={session:Session;until:number};
+// Remembered sign-in has no app-imposed expiry; Auth refresh and license checks remain mandatory.
+type Remembered={session:Session;until?:number};
 function clearRemember(){try{localStorage.removeItem(REMEMBER_KEY);}catch{}}
 function clearSession(){try{sessionStorage.removeItem(SESSION_KEY);}catch{}clearRemember();}
 function validSession(s:Session|null):s is Session{return !!s&&typeof s.access_token==='string'&&typeof s.refresh_token==='string'&&Number.isFinite(s.expires_at)&&typeof s.user?.id==='string';}
 function readRemembered():Remembered|null{
  try{const data=JSON.parse(localStorage.getItem(REMEMBER_KEY)||'null');if(!data)return null;
-  if(!validSession(data.session)||!Number.isFinite(data.until)||data.until<=Date.now()||data.until>Date.now()+REMEMBER_TTL){clearRemember();return null;}
-  return data;
+  if(!validSession(data.session)){clearRemember();return null;}
+  // Accept previously remembered sessions only if their original expiry has not passed.
+  // A successful restoration will rewrite the record without an app-imposed deadline.
+  if(data.until!==undefined&&(!Number.isFinite(data.until)||data.until<=Date.now())){clearRemember();return null;}
+  return {session:data.session};
  }catch{return null;}
 }
 function remember(s:Session,enable=false):Session{
@@ -33,7 +36,7 @@ function remember(s:Session,enable=false):Session{
   try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(minimal));}catch{}
   const previous=readRemembered();
   if(enable||previous?.session.user.id===s.user.id){
-   try{localStorage.setItem(REMEMBER_KEY,JSON.stringify({session:minimal,until:enable?Date.now()+REMEMBER_TTL:previous!.until}));}catch{}
+   try{localStorage.setItem(REMEMBER_KEY,JSON.stringify({session:minimal}));}catch{}
   }
  }
  return saved;
@@ -197,7 +200,7 @@ export default function AccountWorkspace(){
  <div className="flex items-center gap-3"><img className="rounded-xl" src={new URL("product-icons/home-192.png",appRoot).href} width="48" height="48" alt=""/><h1 className="text-xl font-bold text-blue-950">ProElite Inspection</h1></div><p className="text-sm text-slate-600">{tr("เข้าสู่ระบบเพื่อเปิดพื้นที่งานส่วนตัวบนอุปกรณ์นี้","Sign in to open your private workspace on this device.")}</p>
  <form onSubmit={login} className="space-y-3"><label className="block text-sm font-medium">{tr("อีเมล","Email")}<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} className="block w-full border rounded-lg p-2 mt-1"/></label>
  <label className="block text-sm font-medium">{tr("รหัสผ่าน","Password")}<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} className="block w-full border rounded-lg p-2 mt-1"/></label>
- <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-blue-800" checked={rememberLogin} disabled={busy} onChange={e=>setRememberLogin(e.target.checked)}/><span>{tr('จดจำรหัสผ่าน','Remember me')}<span className="block text-xs text-slate-500 mt-0.5">{tr('คงสถานะเข้าสู่ระบบบนเครื่องส่วนตัวนี้สูงสุด 7 วัน ไม่เก็บรหัสผ่านจริง','Stay signed in on this private device for up to 7 days. Your password is not stored.')}</span></span></label>
+ <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-blue-800" checked={rememberLogin} disabled={busy} onChange={e=>setRememberLogin(e.target.checked)}/><span>{tr('จดจำรหัสผ่าน','Remember me')}<span className="block text-xs text-slate-500 mt-0.5">{tr('คงสถานะเข้าสู่ระบบบนเครื่องส่วนตัวนี้โดยไม่กำหนดวันหมดอายุ จนกว่าจะออกจากระบบหรือสิทธิ์ถูกยกเลิก ไม่เก็บรหัสผ่านจริง','Stay signed in on this private device until sign-out or access revocation. Your password is not stored.')}</span></span></label>
  <details className="border border-slate-200 rounded-lg p-3"><summary className="cursor-pointer text-sm font-semibold text-blue-800">{tr("มีรหัสลงทะเบียน / ต่ออายุ License","Have an activation / renewal code?")}</summary><label className="block text-sm font-medium mt-3">{tr("รหัสลงทะเบียน","License code")}<input autoComplete="off" spellCheck={false} value={activationCode} onChange={e=>setActivationCode(e.target.value)} placeholder="TIP-..." className="block w-full border rounded-lg p-2 mt-1"/></label><p className="text-xs text-slate-500 mt-2">{tr("กรอกเฉพาะครั้งแรกที่เปิดใช้งานหรือต่ออายุ รหัสใช้ได้ครั้งเดียวและผูกกับบัญชีของคุณ","Enter a code only when activating or renewing. Each code is single-use and linked to your account.")}</p></details>
  <button disabled={busy} className="w-full bg-blue-800 text-white font-bold p-3 rounded-lg disabled:opacity-50">{busy?tr('กำลังตรวจสอบ…','Verifying…'):tr('เข้าสู่ระบบ','Sign in')}</button></form>
  <a href={resetUrl} className="block text-center text-sm text-blue-700 underline">{tr("ลืมรหัสผ่าน?","Forgot password?")}</a>
