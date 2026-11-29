@@ -26,6 +26,14 @@ A redacted Gitleaks 8.30.1 scan of the fetched Git refs reported 480 generic mat
 Read-only production checks with representative active buyer and admin roles confirmed workspace access for both, installer permission for the admin only, and license rows isolated by account. The installer bucket was private, with MSI, WebView APK and Capacitor APK candidates and manifests. No approved packages were present at verification time.
 
 ## Phase 2: live license and gateway controls
+
+### Owner-operated web publishing
+
+The private source repository is `teaminspectionproelite/INSPECTION-SERVICES-PRIVATE`. The owner's staging command there builds and checks public web assets before pushing them to `prepared-web` here. Staging leaves the live version unchanged. On this public repository's Actions page, the owner selects **Deploy Inspection Services to GitHub Pages**, runs it on `main`, and supplies the reviewed 40-character `prepared-web` commit. A newer staging push invalidates the old selection. The public workflow uses that exact bundle, checks it, assembles the existing version archive, and deploys to the original Pages site. A private-source push has no deployment authority.
+
+เจ้าของตรวจ commit ของสาขา `prepared-web` แล้วเปิด Actions ของคลังเว็บเดิม เลือก **Deploy Inspection Services to GitHub Pages → Run workflow** บน `main` และกรอก commit เต็ม 40 ตัว เว็บจะเผยแพร่เมื่อผ่านการตรวจไฟล์และรวมเวอร์ชันเดิมสำเร็จ ประวัติซอร์สที่เคยเผยแพร่ในคลังเดิมยังเข้าถึงได้
+
+ค่าเริ่มต้นเป็นการซ้อมรวมคลังและตรวจไฟล์เท่านั้น เลือก **Publish this reviewed bundle to the live site** เมื่อต้องการปล่อยรุ่นจริงเท่านั้น. Leave **Publish** unchecked for a validation run. Check it when approving a live release.
 The license and administrator lookup functions use caller permissions and the existing own-license RLS policy rather than elevated permissions. Admin management RPCs still require an active administrator and retain necessary privileged execution. The report AI gateway (non-Gemini providers) consumes an atomic database-backed quota of 30 requests per account per calendar minute, including model listing and invalid bodies after authorization. The counter is private, with one row per account. Local quota rejection is HTTP 503 (not provider 429), so existing automatic fallback cannot trigger another potentially billable provider. Direct Gemini, image analysis and offline/manual tools are unchanged; this is not a global API quota or a spend limit. The quota RPC intentionally uses narrowly scoped SECURITY DEFINER for private counter updates, with auth.uid and license checks. Existing data and download permissions are unchanged. Database tests use actual representative account roles without returning identifiers or retaining quota test rows. No new AI provider calls are required for these checks. The private source migration and native-device restriction remain pending.
 
 ## Phase 3: authenticated test-build integrity

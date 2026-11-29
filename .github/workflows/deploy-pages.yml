@@ -1,8 +1,16 @@
 name: Deploy Inspection Services to GitHub Pages
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      bundle_sha:
+        description: 'Reviewed 40-character commit on prepared-web (compiled website only)'
+        required: true
+        type: string
+      publish:
+        description: 'Publish this reviewed bundle to the live site (unchecked runs validation only)'
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
   pages: write
@@ -12,30 +20,38 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: github.ref == 'refs/heads/main' && github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pages: write
-      id-token: write
+      pages: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check tracked files for accidental credentials
-        run: node scripts/security-build.mjs source
-      - run: npm install --no-package-lock
-      - run: node --import tsx --test src/utils/driveImageIndex.test.mjs src/utils/driveRetry.test.mjs src/utils/driveRangeDownload.test.mjs src/utils/driveReadStage.test.mjs src/utils/verifiedProjects.test.mjs src/utils/sketchLayout.test.mjs src/utils/reportImport.test.mjs src/utils/aiRouterPolicy.test.mjs src/utils/reportStudioModel.test.mjs tests/customer-report-loader.test.mjs tests/customer-report-parts.test.mjs tests/installed-app.test.mjs tests/security-build.test.mjs
-      - run: npm run build -- --base=./
+      - name: Verify and unpack the owner-selected static bundle
         env:
-          VITE_REPORT_PDF_CONVERTER_URL: ${{ vars.REPORT_PDF_CONVERTER_URL }}
-      - name: Verify new production bundle before publication
-        run: node scripts/security-build.mjs build dist
+          BUNDLE_SHA: ${{ inputs.bundle_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BUNDLE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags origin refs/heads/prepared-web
+          test "$(git rev-parse FETCH_HEAD)" = "$BUNDLE_SHA"
+          git ls-tree -r "$BUNDLE_SHA" | awk '$1 != "100644" {bad=1} END {exit bad}'
+          mkdir dist
+          git archive "$BUNDLE_SHA" | tar -x -C dist
+          node scripts/security-build.mjs prepared dist
       - name: Archive immutable release and assemble Pages site
+        env:
+          BUNDLE_SHA: ${{ inputs.bundle_sha }}
+          PUBLISH: ${{ inputs.publish }}
         shell: bash
         run: |
           set -euo pipefail
           export ARCHIVE_DIR="$RUNNER_TEMP/pages-versions"
+          export RELEASE_METADATA_REF="$BUNDLE_SHA"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if git ls-remote --exit-code --heads origin refs/heads/pages-versions; then
@@ -50,15 +66,18 @@ jobs:
           node scripts/archive-pages.mjs
           node scripts/security-build.mjs archive dist
           git -C "$ARCHIVE_DIR" add -f versions release-index.json
-          if ! git -C "$ARCHIVE_DIR" diff --cached --quiet; then
+          if [[ "$PUBLISH" == "true" ]] && ! git -C "$ARCHIVE_DIR" diff --cached --quiet; then
             git -C "$ARCHIVE_DIR" commit -m "Archive Pages build $GITHUB_RUN_NUMBER"
             git -C "$ARCHIVE_DIR" push origin HEAD:refs/heads/pages-versions
           fi
       - uses: actions/configure-pages@v5
+        if: inputs.publish
       - uses: actions/upload-pages-artifact@v3
+        if: inputs.publish
         with:
           path: dist
   deploy:
+    if: inputs.publish
     needs: build
     runs-on: ubuntu-latest
     environment:

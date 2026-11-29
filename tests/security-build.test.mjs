@@ -3,7 +3,22 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {legacyPrototypePaths,removeLegacyPrototypes,removePublishedMaps,secretFindings,scanPublished} from '../scripts/security-build.mjs';
+import {checkWebBundle,legacyPrototypePaths,removeLegacyPrototypes,removePublishedMaps,secretFindings,scanPublished} from '../scripts/security-build.mjs';
+test('a prepared web release requires viewer and launcher entries and excludes source and installers',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'prepared-web-'));
+ try{
+  fs.mkdirSync(path.join(root,'product-icons'));
+  for(const file of ['index.html','r.html','customer-report.html','proelite.webmanifest','proelite-worker.js','reset-password.html','reset-password.js','product-icons/home-192.png','product-icons/home-512.png'])fs.writeFileSync(path.join(root,file),'fixture');
+  checkWebBundle(root);
+  for(const file of ['package.json','source.ts','test.apk']){
+   fs.writeFileSync(path.join(root,file),'fixture');
+   assert.throws(()=>checkWebBundle(root),/rejected/);
+   fs.unlinkSync(path.join(root,file));
+  }
+  fs.unlinkSync(path.join(root,'r.html'));
+  assert.throws(()=>checkWebBundle(root),/rejected/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
 test('new and archived public releases reject installer packages and native credentials',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'private-release-'));
  try{

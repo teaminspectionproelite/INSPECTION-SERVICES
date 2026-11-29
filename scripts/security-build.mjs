@@ -85,6 +85,21 @@ export function scanPublished(root,{scanSecrets=true}={}){
 export function removePublishedMaps(root){
  for(const {name,link} of walk(root))if(!link&&/\.map$/i.test(name))fs.rmSync(name);
 }
+// Only the standalone web entry points, compiled bundles and static media may
+// cross from the private source checkout into the public release branch.
+export function checkWebBundle(root){
+ const required=['index.html','r.html','customer-report.html','proelite.webmanifest','proelite-worker.js','reset-password.html','reset-password.js','product-icons/home-192.png','product-icons/home-512.png'];
+ const rootFiles=new Set([...required,'auth-preview.html','auth-preview.js']);
+ const failures=scanPublished(root);
+ for(const {name,link} of walk(root)){
+  const file=path.relative(root,name).split(path.sep).join('/');
+  if(link||rootFiles.has(file))continue;
+  if(/^(?:assets\/[\w.-]+\.(?:js|mjs|css|wasm)|(?:assets|product-icons|src\/assets)\/(?:[\w-]+\/)*[\w.-]+\.(?:png|jpe?g|webp|svg|ico|woff2?))$/i.test(file))continue;
+  failures.push({path:file,reason:'unexpected-public-file'});
+ }
+ for(const file of required)if(!fs.existsSync(path.join(root,file)))failures.push({path:file,reason:'missing-web-entry'});
+ check(failures);
+}
 function check(failures){
  if(failures.length){for(const f of failures)console.error('[security]',f.reason,f.path);throw Error('Security build gate rejected '+failures.length+' finding(s); values not logged');}
  console.log('Security gate passed (limited signature checks, not a full audit)');
@@ -92,6 +107,7 @@ function check(failures){
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
  const mode=process.argv[2];
  if(mode==='source')check(scanSource(process.cwd()));
+ else if(mode==='prepared')checkWebBundle(path.resolve(process.argv[3]||'dist'));
  else if(mode==='build')check(scanPublished(path.resolve(process.argv[3]||'dist')));
  else if(mode==='archive')check(scanPublished(path.resolve(process.argv[3]||'dist'),{scanSecrets:false}));
  else throw Error('Expected source, build or archive');
