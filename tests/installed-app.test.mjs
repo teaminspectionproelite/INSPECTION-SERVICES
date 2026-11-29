@@ -106,7 +106,18 @@ test('installer distribution is admin-only and native pilot has no external brow
  assert.match(account,/isAdmin&&canDownload&&!blocked&&<button type="button" data-tour="downloads"/);
  assert.match(account,/isAdmin&&canDownload&&!blocked&&!busy&&downloadsOpen/);
  const windows=readFileSync('native/windows/Launcher.cs','utf8'),android=readFileSync('native/android/Launcher.java','utf8');
- assert.match(windows,/CoreWebView2/);assert.doesNotMatch(windows,/Process\.Start|msedge\.exe/);
+ assert.match(windows,/CoreWebView2/);assert.doesNotMatch(windows,/msedge\.exe/);
+ // External navigation remains denied inside the workspace. The only shell
+ // launch exception is the fixed Google API-key help URL, after a user click.
+ assert.match(windows,/core\.NavigationStarting\s*\+=\s*\(s,e\)\s*=>\s*\{\s*if \(!WorkspaceUri\(e\.Uri\)\) e\.Cancel = true;/);
+ assert.match(windows,/u\.Host == "aistudio\.google\.com" && u\.IsDefaultPort/);
+ assert.match(windows,/u\.UserInfo\.Length == 0 && u\.AbsolutePath == "\/app\/apikey" &&\s*u\.Query\.Length == 0 && u\.Fragment\.Length == 0/);
+ assert.match(windows,/e\.Handled = true;\s*if \(e\.IsUserInitiated && WorkspaceUri\(core\.Source\) && IsApiKeyHelpUri\(e\.Uri\)\) OpenApiKeyHelp\(\);/);
+ assert.equal((windows.match(/Process\.Start\(/g)||[]).length,1);
+ assert.match(windows,/Process\.Start\(new System\.Diagnostics\.ProcessStartInfo\("https:\/\/aistudio\.google\.com\/app\/apikey"\) \{ UseShellExecute = true \}\)/);
+ const guide=readFileSync('src/components/Modals.tsx','utf8');
+ assert.match(guide,/href="https:\/\/aistudio\.google\.com\/app\/apikey"/);
+ assert.match(guide,/navigator\.clipboard\.writeText\(helpUrl\)/);
  assert.match(android,/new WebView\(this\)/);assert.doesNotMatch(android,/Intent\.ACTION_VIEW|startActivity\(browser\)/);
 });
 
