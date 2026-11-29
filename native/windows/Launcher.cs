@@ -64,6 +64,21 @@ internal static class Launcher
                 u.Host == "teaminspectionproelite.github.io" && u.IsDefaultPort &&
                 u.UserInfo.Length == 0 && u.AbsolutePath.StartsWith("/INSPECTION-SERVICES/", StringComparison.Ordinal);
         }
+        // Only the fixed, user-requested Google API key help page may open externally.
+        // Never forward arbitrary URLs, query strings, credentials or workspace pages.
+        private static bool IsApiKeyHelpUri(string raw)
+        {
+            Uri u;
+            return Uri.TryCreate(raw, UriKind.Absolute, out u) && u.Scheme == "https" &&
+                u.Host == "aistudio.google.com" && u.IsDefaultPort &&
+                u.UserInfo.Length == 0 && u.AbsolutePath == "/app/apikey" &&
+                u.Query.Length == 0 && u.Fragment.Length == 0;
+        }
+        private void OpenApiKeyHelp()
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://aistudio.google.com/app/apikey") { UseShellExecute = true }); }
+            catch { MessageBox.Show(this, "Open this address in your browser / เปิดลิงก์นี้ในเบราว์เซอร์:\nhttps://aistudio.google.com/app/apikey", "ProElite Inspection"); }
+        }
         // Pilot: sign only the dedicated protocol's fixed-size server challenge.
         // No private key material is returned to the WebView.
         private void DeviceProof(CoreWebView2 core, CoreWebView2WebMessageReceivedEventArgs e)
@@ -115,7 +130,10 @@ internal static class Launcher
                 core.Settings.IsStatusBarEnabled = false;
                 core.Settings.AreBrowserAcceleratorKeysEnabled = false;
                 core.NavigationStarting += (s,e) => { if (!WorkspaceUri(e.Uri)) e.Cancel = true; else if(driveAuthorization!=null) driveAuthorization.Cancel(); };
-                core.NewWindowRequested += (s,e) => { e.Handled = true; };
+                core.NewWindowRequested += (s,e) => {
+                    e.Handled = true;
+                    if (e.IsUserInitiated && WorkspaceUri(core.Source) && IsApiKeyHelpUri(e.Uri)) OpenApiKeyHelp();
+                };
                 core.WebMessageReceived += (s,e) => { DeviceProof(core,e); HandleDriveMessage(core,e); };
                 FormClosed += (s,e) => { if (driveAuthorization!=null) driveAuthorization.Cancel(); };
                 core.NavigationCompleted += (s,e) => {
