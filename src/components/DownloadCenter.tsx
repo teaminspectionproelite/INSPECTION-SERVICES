@@ -90,7 +90,7 @@ export function DownloadCenter({lang, api, publicKey, token, onClose}: Props) {
       if (!expected.every((b,i)=>magic[i]===b)) throw Error('INTEGRITY');
       if(name.includes('-TEST.')){
         const sha256=res.headers.get('x-proelite-sha256')||'',commit=res.headers.get('x-proelite-build-commit')||'';
-        if(!/^[a-f0-9]{40}$/.test(commit)||!await verifyInstallerDigest(file,sha256))throw Error('INTEGRITY');
+        if(!/^[a-f0-9]{40}$/.test(commit)||!await verifyInstallerDigest(file,sha256,name))throw Error('INTEGRITY');
         if(controller.signal.aborted)return;
         setIntegrity({sha256,commit});
       }

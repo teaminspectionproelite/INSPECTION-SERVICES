@@ -4,6 +4,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {legacyPrototypePaths,removeLegacyPrototypes,removePublishedMaps,secretFindings,scanPublished} from '../scripts/security-build.mjs';
+test('new and archived public releases reject installer packages and native credentials',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'private-release-'));
+ try{
+  const version=path.join(root,'versions','v1.0.1');
+  fs.mkdirSync(version,{recursive:true});
+  const names=['ProElite.APK','installer.MSI','pilot.ipa','setup.exe','AuthKey_example.p8','client_secret_example.json'];
+  for(const name of [...names,'r.html','home-192.png'])fs.writeFileSync(path.join(version,name),'fixture');
+  for(const scanSecrets of [true,false]){
+   const findings=scanPublished(root,{scanSecrets});
+   assert.deepEqual(findings.map(f=>path.basename(f.path)).sort(),[...names].sort());
+   assert.ok(findings.every(f=>f.reason==='private-artifact'));
+  }
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
 test('production security rules distinguish credentials and public client identifiers',()=>{
  assert.deepEqual(secretFindings('sb_publishable_example_public_identifier'),[]);
  assert.deepEqual(secretFindings('GEMINI_API_KEY="MY_GEMINI_API_KEY"'),[]);

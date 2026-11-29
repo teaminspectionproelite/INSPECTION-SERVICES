@@ -179,13 +179,19 @@ test('Windows MSI wizard, desktop link and optional launch are wired to the inst
 
 test('private installer digest rejects modified bytes, missing manifest digest and malformed checksums',async()=>{
  const bytes=Buffer.from('test installer bytes'), sha=createHash('sha256').update(bytes).digest('hex');
- assert.equal(await verifyInstallerDigest(new Blob([bytes]),sha),true);
- assert.equal(await verifyInstallerDigest(new Blob([Buffer.from('modified installer bytes')]),sha),false);
- assert.equal(await verifyInstallerDigest(new Blob([bytes]),''),false);
+ const name='ProElite-Inspection-TEST.apk';
+ assert.equal(await verifyInstallerDigest(new Blob([bytes]),sha,name),true);
+ assert.equal(await verifyInstallerDigest(new Blob([Buffer.from('modified installer bytes')]),sha,name),false);
+ assert.equal(await verifyInstallerDigest(new Blob([bytes]),'',name),false);
+ const large=Buffer.alloc(20*1024*1024+1);
+ const largeDigest=createHash('sha256').update(large).digest('hex');
+ const apk=new Blob([large]);
+ assert.equal(await verifyInstallerDigest(apk,largeDigest,name),false);
+ assert.equal(await verifyInstallerDigest(apk,largeDigest,'ProElite-Inspection-Capacitor-TEST.apk'),true);
  const edge=readFileSync('supabase/functions/proelite-test-installers/index.ts','utf8');
  assert.match(edge,/await digest\(body\)!==m.sha256/);
  assert.match(edge,/Verified build required/);
- assert.match(readFileSync('src/components/DownloadCenter.tsx','utf8'),/!await verifyInstallerDigest\(file,sha256\)/);
+ assert.match(readFileSync('src/components/DownloadCenter.tsx','utf8'),/!await verifyInstallerDigest\(file,sha256,name\)/);
 });
 
 test('Windows proof pilot only signs domain-prefixed challenges and server requires admin',()=>{

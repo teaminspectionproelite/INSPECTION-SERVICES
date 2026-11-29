@@ -9,6 +9,11 @@ export const legacyPrototypePaths=[
  'assets/aistudio/Paste_November_26__2026_-_9_18AM_948acb92',
  'assets/aistudio/ai_defect_white_label_8a53eb5b.html'
 ];
+// Installer bytes and native signing/credential files belong in private storage.
+function privateReleaseFile(name){
+ return /\.(?:apk|aab|ipa|msi|msix|msixbundle|appx|appxbundle|exe|p12|pfx|jks|keystore|mobileprovision|provisionprofile|p8|pem|key)$/i.test(name) ||
+  /(?:^|\/)client_secret_[^/]+\.json$/i.test(name);
+}
 export function removeLegacyPrototypes(root){
  for(const name of legacyPrototypePaths)fs.rmSync(path.join(root,name),{force:true});
 }
@@ -53,7 +58,7 @@ export function scanSource(root){
   const abs=path.join(root,name);
   if(!fs.existsSync(abs))continue;
   if(/(?:^|\/)\.env(?:$|\.)/i.test(name)&&!/(?:^|\/)\.env\.example$/.test(name))failures.push({path:name,reason:'environment-file'});
-  if(/\.(?:p12|pfx|jks|keystore|pem|key)$/i.test(name))failures.push({path:name,reason:'private-key-file'});
+  if(privateReleaseFile(name))failures.push({path:name,reason:'private-artifact'});
   if(!/\.(?:js|mjs|cjs|jsx|ts|tsx|json|html|txt|md|yml|yaml|toml|sql|ps1|swift|java|cs|xml|sh|env|example)$/i.test(name))continue;
   const content=safeText(abs);if(content===null)continue;
   for(const reason of secretFindings(content))failures.push({path:name,reason});
@@ -67,7 +72,7 @@ export function scanPublished(root,{scanSecrets=true}={}){
   if(link){failures.push({path:relative,reason:'symlink'});continue;}
   if(legacyPrototypePaths.some(p=>relative===p||relative.endsWith('/'+p)))failures.push({path:relative,reason:'legacy-prototype'});
   if(/\.map$/i.test(relative)){failures.push({path:relative,reason:'source-map'});continue;}
-  if(/(?:^|\/)(?:\.git(?:\/|$)|\.env(?:$|\.))|\.(?:p12|pfx|jks|keystore|pem|key)$/i.test(relative)){failures.push({path:relative,reason:'private-artifact'});continue;}
+  if(/(?:^|\/)(?:\.git(?:\/|$)|\.env(?:$|\.))/.test(relative)||privateReleaseFile(relative)){failures.push({path:relative,reason:'private-artifact'});continue;}
   if(!scanSecrets||!/\.(?:js|mjs|cjs|css|html|json|txt|ts|tsx|jsx)$/i.test(relative))continue;
   const content=safeText(name);
   if(content===null){if(/\.(?:js|mjs|cjs|html)$/i.test(relative))failures.push({path:relative,reason:'unscanned-code'});continue;}

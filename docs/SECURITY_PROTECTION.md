@@ -17,6 +17,14 @@ The source repository and previous Git history are public. Deleting a file from 
 
 No guarantee of preventing reverse engineering. No secrets or signing keys in Git.
 
+## Public release checks and verification (29 November 2026)
+
+The source and Pages build checks reject native installers, signing files and Google desktop credential downloads by filename. The same rule runs over every archived version in the assembled site before deployment. All three test packages are held in private Storage with separate build manifests. The Capacitor pilot accepts up to 40 MiB on both sides of the download. Windows and the original Android pilot retain the 20 MiB limit.
+
+A redacted Gitleaks 8.30.1 scan of the fetched Git refs reported 480 generic matches across 461 scanned commits. We checked the assignments in their historical blobs. They matched the existing public Supabase client identifier (167) and the local branding storage identifier (313). This result covers the Git scan at this revision. It does not cover external downloads, runtime storage or account credentials outside Git.
+
+Read-only production checks with representative active buyer and admin roles confirmed workspace access for both, installer permission for the admin only, and license rows isolated by account. The installer bucket was private, with MSI, WebView APK and Capacitor APK candidates and manifests. No approved packages were present at verification time.
+
 ## Phase 2: live license and gateway controls
 The license and administrator lookup functions use caller permissions and the existing own-license RLS policy rather than elevated permissions. Admin management RPCs still require an active administrator and retain necessary privileged execution. The report AI gateway (non-Gemini providers) consumes an atomic database-backed quota of 30 requests per account per calendar minute, including model listing and invalid bodies after authorization. The counter is private, with one row per account. Local quota rejection is HTTP 503 (not provider 429), so existing automatic fallback cannot trigger another potentially billable provider. Direct Gemini, image analysis and offline/manual tools are unchanged; this is not a global API quota or a spend limit. The quota RPC intentionally uses narrowly scoped SECURITY DEFINER for private counter updates, with auth.uid and license checks. Existing data and download permissions are unchanged. Database tests use actual representative account roles without returning identifiers or retaining quota test rows. No new AI provider calls are required for these checks. The private source migration and native-device restriction remain pending.
 
