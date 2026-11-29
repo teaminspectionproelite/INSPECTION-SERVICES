@@ -1,4 +1,4 @@
-name: Capacitor Mobile Pilot (build only)
+name: Capacitor Mobile Pilot (private test APK)
 on:
   push:
     branches: [pilot/capacitor-mobile]
@@ -8,6 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  id-token: write
 jobs:
   android-pilot:
     if: github.ref == 'refs/heads/pilot/capacitor-mobile'
@@ -65,7 +66,7 @@ jobs:
           cp -R ../../dist/. www/
           npx --no-install cap add android
           npx --no-install cap sync android
-      - name: Compile and verify debug APK (no publication)
+      - name: Compile and verify debug APK
         working-directory: mobile/capacitor/android
         run: |
           chmod +x gradlew
@@ -77,6 +78,29 @@ jobs:
           grep 'assets/public/index.html' "$RUNNER_TEMP/proelite-pilot-apk-entries.txt"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
           sha256sum "$apk"
+      - name: Stage verified APK for Admin only
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFile} from 'node:fs/promises';
+          import {createHash} from 'node:crypto';
+          if(process.env.GITHUB_REF!=='refs/heads/pilot/capacitor-mobile')throw Error('Invalid pilot ref');
+          const bytes=await readFile('mobile/capacitor/android/app/build/outputs/apk/debug/app-debug.apk');
+          if(bytes.length>40*1024*1024)throw Error('APK exceeds private test size limit: '+bytes.length);
+          const sha256=createHash('sha256').update(bytes).digest('hex');
+          const url=new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          if(url.protocol!=='https:'||!process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN)throw Error('OIDC unavailable');
+          url.searchParams.set('audience','proelite-private-test-installers-v1');
+          const auth=await fetch(url,{headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN},redirect:'error'});
+          if(!auth.ok)throw Error('OIDC request failed');
+          const {value}=await auth.json();
+          if(typeof value!=='string')throw Error('OIDC token missing');
+          const r=await fetch('https://geleptwbxjoumxyxbhqa.supabase.co/functions/v1/proelite-test-installers?platform=capacitor',{method:'POST',headers:{Authorization:'Bearer '+value,'Content-Type':'application/octet-stream','x-proelite-sha256':sha256},body:bytes,redirect:'error'});
+          if(!r.ok)throw Error('Private staging failed (HTTP '+r.status+')');
+          const receipt=await r.json();
+          if(receipt.stored!=='ProElite-Inspection-Capacitor-TEST.apk'||receipt.sha256!==sha256||receipt.bytes!==bytes.length||receipt.commit!==process.env.GITHUB_SHA)throw Error('Staging receipt mismatch');
+          console.log('Private Capacitor test APK stored:',bytes.length,'bytes, SHA256',sha256);
+          NODE
       - name: Discard experimental installer
         if: always()
         run: rm -rf mobile/capacitor/android/app/build/outputs/apk
