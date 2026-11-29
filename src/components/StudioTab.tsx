@@ -101,20 +101,12 @@ export const StudioTab: React.FC<StudioTabProps> = ({
   type PinPosition={x:number;y:number;zone:string};
   type PinMove={id:string;floorId:string;before:PinPosition;after:PinPosition};
   const pinUndo=useRef<PinMove[]>([]),pinRedo=useRef<PinMove[]>([]);
+  const [,refreshPinHistory]=useState(0);
+  const historyChanged=()=>refreshPinHistory(n=>n+1);
   const projectRef=useRef(project);projectRef.current=project;
-  useEffect(()=>{pinUndo.current=[];pinRedo.current=[];},[project.id,activeFloorId]);
+  useEffect(()=>{pinUndo.current=[];pinRedo.current=[];historyChanged();},[project.id,activeFloorId]);
   // Pin & Zone drag state refs
   const floorStageRef = useRef<HTMLDivElement | null>(null);
-  const draggingPinRef = useRef<{
-    defectId: string;
-    startX: number;
-    startY: number;
-    moved: boolean;
-    floorId:string;
-    before:PinPosition;
-    last:PinPosition;
-  } | null>(null);
-  const pinMovedJustNowRef = useRef(false);
   const zoneDragRef = useRef<{
     zoneId: string;
     mode: 'move' | 'resize';
@@ -132,7 +124,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
   const [placingDraftId, setPlacingDraftIdState] = useState<string | null>(null);
   const [pinZoneChoice,setPinZoneChoice]=useState<{floorId:string;draftId:string;zoneId:string|null}|null>(null);
   const setPlacingDraftId=(id:string|null)=>{setPinZoneChoice(null);setPlacingDraftIdState(id);};
-  const [pinPlacement,setPinPlacement]=useState<{id:string;kind:'move'|'copy'}|null>(null);
+  const [pinPlacement,setPinPlacement]=useState<{id:string;kind:'move'|'copy';candidate?:{before:PinPosition;after:PinPosition;floorId:string}}|null>(null);
   useEffect(()=>{setPinPlacement(null);setPlacingDraftIdState(null);setPinZoneChoice(null);},[project.id,activeFloorId]);
 
   const activeDraft =
@@ -215,14 +207,14 @@ export const StudioTab: React.FC<StudioTabProps> = ({
     const pos=redo?change.after:change.before;
     const d=projectRef.current.defects.find(d=>d.id===change.id&&d.floorId===change.floorId);
     // Never overwrite a pin edited/deleted elsewhere since the recorded move.
-    if(!d||d.x!==expected.x||d.y!==expected.y||d.zone!==expected.zone){from.pop();return;}
-    from.pop();to.push(change);
-    onUpdateProjectRef.current(prev=>({...prev,defects:prev.defects.map(item=>item.id===change.id&&item.floorId===change.floorId?{...item,...pos}:item)}));
+    if(!d||d.x!==expected.x||d.y!==expected.y||d.zone!==expected.zone){from.pop();historyChanged();onNotifyRef.current(langRef.current==='en'?'Pin changed elsewhere; undo/redo skipped.':'หมุดถูกแก้ไขจากที่อื่น จึงข้ามการย้อนตำแหน่ง','warning');return;}
+    from.pop();to.push(change);historyChanged();setPinPlacement(null);
+    onUpdateProjectRef.current(prev=>({...prev,defects:prev.defects.map(item=>item.id===change.id&&item.floorId===change.floorId&&item.x===expected.x&&item.y===expected.y&&item.zone===expected.zone?{...item,...pos}:item)}));
     onNotifyRef.current(langRef.current==='en'?(redo?'Pin move redone':'Pin move undone'):(redo?'ทำซ้ำตำแหน่งหมุดแล้ว':'ย้อนตำแหน่งหมุดแล้ว'),'success');
   };
 
   const handlePlanKeys=(e:React.KeyboardEvent<HTMLDivElement>)=>{
-    if(e.defaultPrevented||e.nativeEvent.isComposing||e.altKey||draggingPinRef.current||zoneDragRef.current)return;
+    if(e.defaultPrevented||e.nativeEvent.isComposing||e.altKey||zoneDragRef.current)return;
     if((e.target as Element).closest('input,textarea,select,[contenteditable="true"]'))return;
     const key=e.key.toLowerCase();
     if(key==='escape'){setPinPlacement(null);setPlacingDraftId(null);return;}
@@ -230,41 +222,11 @@ export const StudioTab: React.FC<StudioTabProps> = ({
     e.preventDefault();e.stopPropagation();applyPinHistory(key==='y'||e.shiftKey);
   };
 
-  // Global pointer move / up for pin dragging and zone move/resize
+  // Global pointer move / up for zone move/resize only. Pins are locked by default.
   useEffect(() => {
     const handlePointerMove = (e: PointerEvent) => {
       const stage = floorStageRef.current;
       if (!stage) return;
-
-      if (draggingPinRef.current) {
-        const dp = draggingPinRef.current;
-        const dx = Math.abs(e.clientX - dp.startX);
-        const dy = Math.abs(e.clientY - dp.startY);
-        if (dx > 4 || dy > 4) dp.moved = true;
-        if (!dp.moved) return;
-
-        const rect = stage.getBoundingClientRect();
-        const xPct = Math.max(
-          2,
-          Math.min(98, +(((e.clientX - rect.left) / rect.width) * 100).toFixed(2))
-        );
-        const yPct = Math.max(
-          2,
-          Math.min(98, +(((e.clientY - rect.top) / rect.height) * 100).toFixed(2))
-        );
-
-        dp.last={...dp.last,x:xPct,y:yPct};
-        onUpdateProjectRef.current(
-          (prev) => ({
-            ...prev,
-            defects: prev.defects.map((d) =>
-              d.id === dp.defectId ? { ...d, x: xPct, y: yPct } : d
-            ),
-          }),
-          true
-        );
-        return;
-      }
 
       const currentFlId = activeFloorIdRef.current;
       if (zoneDragRef.current && currentFlId) {
@@ -305,38 +267,6 @@ export const StudioTab: React.FC<StudioTabProps> = ({
     };
 
     const handlePointerUp = () => {
-      if (draggingPinRef.current) {
-        const dp = draggingPinRef.current;
-        draggingPinRef.current = null;
-        if (dp.moved) {
-          pinMovedJustNowRef.current = true;
-          const currentFlId = dp.floorId;
-          const floor=projectRef.current.floors.find(f=>f.id===currentFlId)||null;
-          const zone=findZoneAtPoint(floor,dp.last.x,dp.last.y,dp.before.zone);
-          const after={...dp.last,zone:zone?.name||dp.before.zone};
-          if(after.x!==dp.before.x||after.y!==dp.before.y||after.zone!==dp.before.zone){
-            pinUndo.current.push({id:dp.defectId,floorId:dp.floorId,before:dp.before,after});
-            if(pinUndo.current.length>50)pinUndo.current.shift();
-            pinRedo.current=[];
-          }
-          onUpdateProjectRef.current((prev) => {
-            const fl = prev.floors.find((f) => f.id === currentFlId) || null;
-            return {
-              ...prev,
-              defects: prev.defects.map((d) => {
-                if (d.id !== dp.defectId) return d;
-                const matched = findZoneAtPoint(fl, d.x, d.y, dp.before.zone);
-                return matched ? { ...d, zone: matched.name } : d;
-              }),
-            };
-          });
-          onNotifyRef.current(
-            langRef.current === 'en' ? 'Pin position updated' : 'ย้ายตำแหน่งหมุดเรียบร้อยแล้ว',
-            'success'
-          );
-        }
-      }
-
       if (zoneDragRef.current) {
         zoneDragRef.current = null;
         onUpdateProjectRef.current((prev) => prev);
@@ -345,9 +275,11 @@ export const StudioTab: React.FC<StudioTabProps> = ({
 
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     };
   }, []);
 
@@ -463,6 +395,23 @@ export const StudioTab: React.FC<StudioTabProps> = ({
     setShowZoneOverlays(true);
   };
 
+  const confirmPinMove=()=>{
+    const candidate=pinPlacement?.kind==='move'?pinPlacement.candidate:null;
+    if(!candidate||!activeFloor||candidate.floorId!==activeFloor.id||!pinPlacement)return;
+    const {before,after,floorId}=candidate;
+    const d=projectRef.current.defects.find(item=>item.id===pinPlacement.id&&item.floorId===floorId);
+    if(!d||d.x!==before.x||d.y!==before.y||d.zone!==before.zone){
+      setPinPlacement(null);onNotify(lang==='en'?'Pin changed elsewhere; move cancelled.':'หมุดถูกแก้ไขจากที่อื่น ยกเลิกการย้าย','warning');return;
+    }
+    if(before.x!==after.x||before.y!==after.y||before.zone!==after.zone){
+      pinUndo.current.push({id:d.id,floorId,before,after});
+      if(pinUndo.current.length>50)pinUndo.current.shift();
+      pinRedo.current=[];historyChanged();
+      onUpdateProject(prev=>({...prev,defects:prev.defects.map(item=>item.id===d.id&&item.floorId===floorId&&item.x===before.x&&item.y===before.y&&item.zone===before.zone?{...item,...after}:item)}));
+      onNotify(lang==='en'?'Pin moved. Undo is available.':'ย้ายหมุดแล้ว สามารถย้อนตำแหน่งเดิมได้','success');
+    }
+    setPinPlacement(null);
+  };
   const handleFloorStageClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if(pinPlacement&&activeFloor&&!isZoneSetupMode){
       const rect=floorStageRef.current?.getBoundingClientRect();
@@ -474,10 +423,9 @@ export const StudioTab: React.FC<StudioTabProps> = ({
       const after={x,y,zone};
       if(pinPlacement.kind==='move'){
         const before={x:d.x,y:d.y,zone:d.zone};
-        if(before.x!==x||before.y!==y||before.zone!==zone){
-          pinUndo.current.push({id:d.id,floorId:d.floorId,before,after});if(pinUndo.current.length>50)pinUndo.current.shift();pinRedo.current=[];
-          onUpdateProject(prev=>({...prev,defects:prev.defects.map(item=>item.id===d.id?{...item,...after}:item)}));
-        }
+        // Preview only. The existing pin and its zone stay unchanged until confirmation.
+        setPinPlacement({...pinPlacement,candidate:{before,after,floorId:d.floorId}});
+        return;
       }else{
         onUpdateProject(prev=>({...prev,defects:[...prev.defects,{...d,...after,id:'def_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),number:Math.max(0,...prev.defects.map(item=>item.number||0))+1,status:'รอแก้ไข',afterImg:null,createdAt:new Date().toISOString().split('T')[0]}]}));
       }
@@ -657,8 +605,6 @@ export const StudioTab: React.FC<StudioTabProps> = ({
   };
 
   const context=useEditorMenu(()=>{
-    // A stationary hold may have started a drag; cancel before release.
-    if(!draggingPinRef.current?.moved)draggingPinRef.current=null;
     zoneDragRef.current=null;panStart.current=null;
   });
   const contextPinId=context.point?.target?.closest('[data-defect-id]')?.getAttribute('data-defect-id');
@@ -840,7 +786,10 @@ export const StudioTab: React.FC<StudioTabProps> = ({
         </div>
 
         {/* Mode Banners */}
-        {pinPlacement&&<div className="mb-3 p-3 rounded-xl bg-blue-50 border border-blue-300 flex items-center justify-between gap-2 text-xs"><strong>{pinPlacement.kind==='move'?tr('คลิกตำแหน่งใหม่บนแปลนเพื่อย้ายหมุด','Click a new plan position to move pin'):tr('คลิกตำแหน่งใหม่บนแปลนเพื่อคัดลอกหมุด','Click a new plan position to copy pin')}</strong><button type="button" onClick={()=>setPinPlacement(null)} className="rounded border bg-white px-2 py-1">{tr('ยกเลิก','Cancel')}</button></div>}
+        {pinPlacement&&<div className="mb-3 p-3 rounded-xl bg-blue-50 border border-blue-300 flex flex-wrap items-center justify-between gap-2 text-xs" role="status">
+          <strong>{pinPlacement.kind==='move'?(pinPlacement.candidate?tr('ตรวจตำแหน่งใหม่ แล้วกดยืนยันย้ายหมุด','Review the new position, then confirm'):tr('เลือกตำแหน่งใหม่บนแปลน (หมุดเดิมยังไม่ขยับ)','Choose a new position (original pin stays in place)')):tr('คลิกตำแหน่งใหม่บนแปลนเพื่อคัดลอกหมุด','Click a new plan position to copy pin')}</strong>
+          <div className="flex flex-wrap gap-2">{pinPlacement.kind==='move'&&pinPlacement.candidate&&<button type="button" onClick={confirmPinMove} className="rounded-lg bg-blue-700 text-white px-3 py-2 font-semibold">{tr('ยืนยันย้ายหมุด','Confirm move')}</button>}<button type="button" onClick={()=>setPinPlacement(null)} className="rounded-lg border bg-white px-3 py-2">{tr('ยกเลิก','Cancel')}</button></div>
+        </div>}
         {activeDraft&&activeFloor&&!isZoneSetupMode&&!isEditingFloor&&!pinPlacement&&(
           <div className="mb-3 p-3 rounded-xl bg-blue-50 border border-blue-200 space-y-2">
             <div className="flex items-center justify-between gap-2">
@@ -894,7 +843,12 @@ export const StudioTab: React.FC<StudioTabProps> = ({
             </div>
             <div className="grid grid-cols-2 gap-1.5 sm:contents">
             <button type="button" onClick={()=>{changeZoom(100);const vp=planViewport.current;if(vp){vp.scrollLeft=0;vp.scrollTop=0;}}} className="border bg-white rounded px-2 py-1">{lang==='en'?'Fit':'พอดีจอ'}</button>
-            <button type="button" aria-pressed={panMode} onClick={()=>setPanMode(v=>!v)} className={'border rounded px-2 py-1 '+(panMode?'bg-blue-700 text-white':'bg-white')}>{lang==='en'?'Pan':'เลื่อนแปลน'}</button>
+            <button type="button" aria-pressed={panMode} onClick={()=>{setPinPlacement(null);setPanMode(v=>!v);}} className={'border rounded px-2 py-1 '+(panMode?'bg-blue-700 text-white':'bg-white')}>{lang==='en'?'Pan':'เลื่อนแปลน'}</button>
+            </div>
+            <div className="flex flex-wrap gap-1.5 items-center">
+              <span className="text-xs font-semibold text-slate-600">{tr('🔒 ล็อกหมุด','🔒 Pins locked')}</span>
+              <button type="button" disabled={!pinUndo.current.length||!!pinPlacement||isZoneSetupMode} onClick={()=>applyPinHistory(false)} className="border bg-white rounded px-2 py-1 disabled:opacity-40">{tr('↶ ย้อนตำแหน่งเดิม','↶ Undo move')}</button>
+              <button type="button" disabled={!pinRedo.current.length||!!pinPlacement||isZoneSetupMode} onClick={()=>applyPinHistory(true)} className="border bg-white rounded px-2 py-1 disabled:opacity-40">{tr('↷ ทำซ้ำ','↷ Redo')}</button>
             </div>
           </div>
           <div ref={planViewport} className={'relative w-full aspect-[4/3] overflow-auto rounded-xl border border-slate-300 bg-slate-50 '+(panMode?'cursor-grab active:cursor-grabbing touch-none':'')}
@@ -1023,6 +977,8 @@ export const StudioTab: React.FC<StudioTabProps> = ({
               </div>
             ))}
 
+          {/* A non-interactive marker previews the proposed position without saving it. */}
+          {pinPlacement?.kind==='move'&&pinPlacement.candidate&&pinPlacement.candidate.floorId===activeFloor?.id&&<div aria-label={tr('ตัวอย่างตำแหน่งใหม่','Proposed pin position')} className="absolute z-30 rounded-full border-2 border-dashed border-blue-700 bg-white/80 text-blue-800 font-bold flex items-center justify-center pointer-events-none" style={{left:pinPlacement.candidate.after.x+'%',top:pinPlacement.candidate.after.y+'%',transform:'translate(-50%,-50%)',width:pinSize+6,height:pinSize+6,fontSize:Math.max(8,Math.round(pinSize*0.52))}}>{floorDefects.find(d=>d.id===pinPlacement.id)?.number}</div>}
           {/* Defect Pins */}
           {!isZoneSetupMode &&
             floorDefects.map((d) => (
@@ -1030,31 +986,16 @@ export const StudioTab: React.FC<StudioTabProps> = ({
                 key={d.id}
                 type="button"
                 data-defect-id={d.id}
-                onPointerDown={(e) => {
-                  if (e.button!==0||!e.isPrimary||placingDraftId||pinPlacement) return;
-                  e.stopPropagation();
-                  draggingPinRef.current = {
-                    defectId: d.id,
-                    startX: e.clientX,
-                    startY: e.clientY,
-                    moved: false,
-                    floorId:d.floorId,before:{x:d.x,y:d.y,zone:d.zone},last:{x:d.x,y:d.y,zone:d.zone},
-                  };
-                }}
                 onClick={(e) => {
                   if(pinPlacement||placingDraftId)return;
                   e.stopPropagation();
-                  if (pinMovedJustNowRef.current) {
-                    pinMovedJustNowRef.current = false;
-                    return;
-                  }
                   onOpenDefectModal(d.id);
                 }}
                 style={{
                   left: `${d.x}%`,
                   top: `${d.y}%`,
                   transform: 'translate(-50%,-50%)',
-                  width:pinSize,height:pinSize,fontSize:Math.max(8,Math.round(pinSize*0.52)),touchAction:'none',
+                  width:pinSize,height:pinSize,fontSize:Math.max(8,Math.round(pinSize*0.52)),touchAction:'manipulation',
                 }}
                 title={`#${d.number} ${d.title} (${translateDefectStatus(d.status, lang)})`}
                 className={`pin-marker absolute z-20 rounded-full text-white font-extrabold border shadow-sm flex items-center justify-center tabular-nums cursor-pointer ${getPinColorClass(
@@ -1069,7 +1010,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
         </div>
         )}
 
-        {!isEditingFloor&&<p className="hidden sm:block text-[10px] text-slate-500 mt-2">{lang==='en'?'Right-click / hold for menu · Click the plan · Ctrl+Z undo pin move · Ctrl+Y redo':'คลิกขวา / แตะค้างเพื่อเปิดเมนู · คลิกแปลน · Ctrl+Z ย้อนตำแหน่งหมุด · Ctrl+Y ทำซ้ำ'}</p>}
+        {!isEditingFloor&&<p className="hidden sm:block text-[10px] text-slate-500 mt-2">{lang==='en'?'Right-click / hold a pin to move · Confirm before saving · Ctrl+Z undo · Ctrl+Y redo':'คลิกขวา / แตะค้างที่หมุดเพื่อย้าย · ยืนยันก่อนบันทึก · Ctrl+Z ย้อนตำแหน่ง · Ctrl+Y ทำซ้ำ'}</p>}
         {/* Legend */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <div className="flex flex-wrap items-center gap-3">
@@ -1086,7 +1027,7 @@ export const StudioTab: React.FC<StudioTabProps> = ({
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" /> {t.legendFixed}
             </span>
           </div>
-          <span>{t.floorHint}</span>
+          <span>{tr('หมุดถูกล็อก · คลิกดูรายละเอียด · คลิกขวา/แตะค้างเพื่อย้าย','Pins locked · Click for details · Right-click/hold to move')}</span>
         </div>
       </div>
 
