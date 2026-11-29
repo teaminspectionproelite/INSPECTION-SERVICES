@@ -83,6 +83,19 @@ test('archive publication redirects incompatible workspace releases, preserves c
       assert.equal(pinned,expected);
       assert.equal(destination,'./versions/'+expected+'/');
     }
+    // Current deployments migrate old pins which cannot show the login updater.
+    const currentManifest={latest:'v1.0.257',releases:[{version:'v1.0.248',storageSchema:2},{version:'v1.0.256',storageSchema:2},{version:'v1.0.257',storageSchema:2}]};
+    for(const [initial,expected] of [['v1.0.248','v1.0.257'],['v1.0.256','v1.0.256'],[null,'v1.0.257']]){
+      let pinned=initial,destination='';
+      await vm.runInNewContext(script,{
+        fetch:async()=>({ok:true,json:async()=>currentManifest}),
+        localStorage:{getItem:key=>{assert.equal(key,'tis_preferred_release_v1');return pinned;},setItem:(key,value)=>{assert.equal(key,'tis_preferred_release_v1');pinned=value;}},
+        location:{replace:value=>{destination=value;}},
+        document:{getElementById:()=>({textContent:''})}
+      });
+      assert.equal(pinned,expected);
+      assert.equal(destination,'./versions/'+expected+'/');
+    }
   } finally { rmSync(cwd,{recursive:true,force:true}); }
 });
 
