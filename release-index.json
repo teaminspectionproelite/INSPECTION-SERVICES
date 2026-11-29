@@ -1,6 +1,15 @@
 {
-  "latest": "v1.0.264",
+  "latest": "v1.0.265",
   "releases": [
+    {
+      "version": "v1.0.265",
+      "build": 265,
+      "storageSchema": 2,
+      "date": "2026-11-29T06:52:46.556Z",
+      "notes": "Enable restricted right-click editing menu in Windows workspace",
+      "commit": "56b9667c148a14faf2b5f702e9089b00644dbb3b",
+      "notesTh": "คลิกขวาช่องกรอกข้อมูลเพื่อวาง คัดลอก ตัด เลือกทั้งหมด ยังคงปิด Inspect และคำสั่งเบราว์เซอร์อื่น"
+    },
     {
       "version": "v1.0.264",
       "build": 264,
