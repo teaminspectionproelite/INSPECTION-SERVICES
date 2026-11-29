@@ -15,6 +15,21 @@ const PUBLIC_KEY="sb_publishable_v-AeQKI2OT9QRGVP1HVHbQ_STCiFAnk";
 type Session={access_token:string;refresh_token?:string;expires_at?:number;expires_in?:number;user:{id:string;email?:string}};
 const SESSION_KEY='tis_auth_tab_session_v1';
 const REMEMBER_KEY='tis_auth_remember_session_v1';
+const ACCOUNT_HISTORY_KEY='tis_auth_account_history_v1';
+const validAccountEmail=(value:unknown):value is string=>typeof value==='string'&&value.length<=254&&/^[^\s@]+@[^\s@]+$/.test(value);
+function readAccountHistory():string[]{
+ try{const list:unknown=JSON.parse(localStorage.getItem(ACCOUNT_HISTORY_KEY)||'[]');return Array.isArray(list)?Array.from(new Set(list.filter(validAccountEmail).map(e=>e.trim().toLowerCase()))).slice(0,12):[];}catch{return [];}
+}
+function writeAccountHistory(list:string[]):void{
+ try{if(list.length)localStorage.setItem(ACCOUNT_HISTORY_KEY,JSON.stringify(list));else localStorage.removeItem(ACCOUNT_HISTORY_KEY);}catch{}
+}
+function addAccountHistory(email?:string):string[]{
+ const previous=readAccountHistory();
+ if(!validAccountEmail(email))return previous;
+ const normalized=email.trim().toLowerCase();
+ const next=[normalized,...previous.filter(item=>item!==normalized)].slice(0,12);
+ writeAccountHistory(next);return next;
+}
 // Remembered sign-in has no app-imposed expiry; Auth refresh and license checks remain mandatory.
 type Remembered={session:Session;until?:number};
 function clearRemember(){try{localStorage.removeItem(REMEMBER_KEY);}catch{}}
@@ -77,6 +92,17 @@ export default function AccountWorkspace(){
  useEffect(()=>{document.documentElement.lang=lang;},[lang]);
  const [session,setSession]=useState<Session|null>(null),[blocked,setBlocked]=useState(false),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[storage,setStorage]=useState(workspaceStatus);
  const [rememberLogin,setRememberLogin]=useState(false);
+ const [accountHistory,setAccountHistory]=useState(readAccountHistory);
+ const [accountPickerOpen,setAccountPickerOpen]=useState(false);
+ const emailInput=useRef<HTMLInputElement>(null),passwordInput=useRef<HTMLInputElement>(null);
+ function selectAccount(value:string){
+  setEmail(value);setPassword('');setActivationCode('');setError('');setAccountPickerOpen(false);passwordInput.current?.focus();
+ }
+ function removeAccountHistory(value:string){
+  const next=readAccountHistory().filter(item=>item!==value);writeAccountHistory(next);setAccountHistory(next);
+ }
+ function clearAccountHistory(){writeAccountHistory([]);setAccountHistory([]);setAccountPickerOpen(false);emailInput.current?.focus();}
+ useEffect(()=>{const sync=(event:StorageEvent)=>{if(event.key===ACCOUNT_HISTORY_KEY||event.key===null)setAccountHistory(readAccountHistory());};window.addEventListener('storage',sync);return()=>window.removeEventListener('storage',sync);},[]);
  const [downloadsOpen,setDownloadsOpen]=useState(false),[canDownload,setCanDownload]=useState(false);
  const [activationCode,setActivationCode]=useState('');
  const [legacyNotice,setLegacyNotice]=useState('');
@@ -100,6 +126,7 @@ export default function AccountWorkspace(){
    await openWorkspace(s.user.id);
    setCanDownload(downloads);
    if(admin){try{const count=await importLegacyAdminProjects(s.user.id,admin);if(count>0)setLegacyNotice('นำเข้าแฟ้มก่อนมีระบบ Login จำนวน '+count+' แฟ้ม เข้าพื้นที่ Admin แล้ว');}catch{setLegacyNotice('ยังนำเข้าแฟ้มเก่าไม่สำเร็จ ข้อมูลต้นฉบับยังอยู่ กรุณาสำรองข้อมูลหรือติดต่อผู้ดูแล');}}
+   setAccountHistory(addAccountHistory(s.user.email));
    const saved=remember(s,rememberDevice);live.current=saved;setSession(saved);setBlocked(false);setIsAdmin(admin);setAdminOpen(false);
  }
  useEffect(()=>{
@@ -199,8 +226,21 @@ export default function AccountWorkspace(){
  if(!session)return <main className="min-h-screen bg-slate-100 flex items-center justify-center p-4"><section className="bg-white border border-slate-200 rounded-2xl shadow-lg w-full max-w-md p-6 space-y-4">
  <div className="flex items-start justify-between gap-2 flex-wrap"><VersionUpdate lang={lang} beforeLogin disabled={busy||restoring} onPrepare={async()=>{const state=workspaceStatus();return !state.pending&&!state.failed&&!live.current;}}/><div className="flex justify-end gap-1 ml-auto" role="group" aria-label={tr('ภาษา','Language')}>{(['th','en'] as const).map(code=><button key={code} type="button" aria-pressed={lang===code} onClick={()=>changeLang(code)} className={'rounded-lg border px-3 py-1.5 text-xs font-bold '+(lang===code?'bg-blue-800 text-white border-blue-800':'bg-white text-slate-600 border-slate-300')}>{code==='th'?'ไทย · TH':'EN · English'}</button>)}</div></div>
  <div className="flex items-center gap-3"><img className="rounded-xl" src={new URL("product-icons/home-192.png",appRoot).href} width="48" height="48" alt=""/><h1 className="text-xl font-bold text-blue-950">ProElite Inspection</h1></div><p className="text-sm text-slate-600">{tr("เข้าสู่ระบบเพื่อเปิดพื้นที่งานส่วนตัวบนอุปกรณ์นี้","Sign in to open your private workspace on this device.")}</p>
- <form onSubmit={login} className="space-y-3"><label className="block text-sm font-medium">{tr("อีเมล","Email")}<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} className="block w-full border rounded-lg p-2 mt-1"/></label>
- <label className="block text-sm font-medium">{tr("รหัสผ่าน","Password")}<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} className="block w-full border rounded-lg p-2 mt-1"/></label>
+ <form onSubmit={login} className="space-y-3"><div className="relative" onKeyDown={e=>{if(e.key==='Escape'&&accountPickerOpen){e.preventDefault();setAccountPickerOpen(false);emailInput.current?.focus();}}}>
+ <label htmlFor="proelite-login-email" className="block text-sm font-medium">{tr("อีเมล","Email")}</label>
+ <div className="flex mt-1 border rounded-lg overflow-hidden focus-within:ring-2 focus-within:ring-blue-300">
+ <input id="proelite-login-email" ref={emailInput} type="email" autoComplete="username" required value={email} onChange={e=>{setEmail(e.target.value);setPassword('');setActivationCode('');}} className="block min-w-0 flex-1 p-2 bg-transparent outline-none border-0"/>
+ <button type="button" disabled={busy} onClick={()=>setAccountPickerOpen(v=>!v)} aria-expanded={accountPickerOpen} aria-controls="proelite-account-history" aria-label={tr('เลือกบัญชีที่เคยเข้าสู่ระบบ','Choose a previously used account')} className="shrink-0 px-3 min-w-11 border-l border-slate-200 bg-slate-50 text-blue-800 hover:bg-blue-50 disabled:opacity-50"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={accountPickerOpen?'m6 15 6-6 6 6':'m6 9 6 6 6-6'}/></svg></button>
+ </div>
+ {accountPickerOpen&&<div id="proelite-account-history" className="absolute z-30 top-full mt-1 w-full rounded-lg border border-slate-200 bg-white shadow-lg text-sm overflow-hidden">
+ <p className="px-3 py-2 font-semibold text-slate-700 border-b">{tr('บัญชีที่เคยใช้บนเครื่องนี้','Accounts used on this device')}</p>
+ <div className="max-h-44 overflow-y-auto overscroll-contain">
+ {accountHistory.length?accountHistory.map(item=><div key={item} className="flex items-center border-b border-slate-100"><button type="button" disabled={busy} onClick={()=>selectAccount(item)} className="flex-1 min-w-0 text-left break-all px-3 py-3 hover:bg-blue-50">{item}</button><button type="button" disabled={busy} onClick={()=>removeAccountHistory(item)} aria-label={tr('ลบบัญชีจากรายการ: ','Forget account: ')+item} className="shrink-0 min-w-11 min-h-11 text-slate-500 hover:text-red-700">×</button></div>):<p className="px-3 py-3 text-slate-500">{tr('ยังไม่มีบัญชีที่บันทึก เข้าสู่ระบบสำเร็จก่อนหนึ่งครั้ง','No saved accounts yet. Sign in successfully once first.')}</p>}
+ </div>
+ <div className="flex items-center justify-between gap-2 px-3 py-2"><button type="button" onClick={()=>{setAccountPickerOpen(false);emailInput.current?.focus();}} className="text-blue-800 font-medium">{tr('ใช้บัญชีอื่น','Use another account')}</button>{accountHistory.length>0&&<button type="button" disabled={busy} onClick={clearAccountHistory} className="text-xs text-slate-500 underline">{tr('ล้างรายการ','Clear list')}</button>}</div>
+ </div>}
+ </div>
+ <label className="block text-sm font-medium">{tr("รหัสผ่าน","Password")}<input ref={passwordInput} type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} className="block w-full border rounded-lg p-2 mt-1"/></label>
  <label className="flex items-start gap-2 text-sm text-slate-700 cursor-pointer"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-blue-800" checked={rememberLogin} disabled={busy} onChange={e=>setRememberLogin(e.target.checked)}/><span>{tr('จดจำรหัสผ่าน','Remember me')}<span className="block text-xs text-slate-500 mt-0.5">{tr('คงสถานะเข้าสู่ระบบบนเครื่องส่วนตัวนี้โดยไม่กำหนดวันหมดอายุ จนกว่าจะออกจากระบบหรือสิทธิ์ถูกยกเลิก ไม่เก็บรหัสผ่านจริง','Stay signed in on this private device until sign-out or access revocation. Your password is not stored.')}</span></span></label>
  <details className="border border-slate-200 rounded-lg p-3"><summary className="cursor-pointer text-sm font-semibold text-blue-800">{tr("มีรหัสลงทะเบียน / ต่ออายุ License","Have an activation / renewal code?")}</summary><label className="block text-sm font-medium mt-3">{tr("รหัสลงทะเบียน","License code")}<input autoComplete="off" spellCheck={false} value={activationCode} onChange={e=>setActivationCode(e.target.value)} placeholder="TIP-..." className="block w-full border rounded-lg p-2 mt-1"/></label><p className="text-xs text-slate-500 mt-2">{tr("กรอกเฉพาะครั้งแรกที่เปิดใช้งานหรือต่ออายุ รหัสใช้ได้ครั้งเดียวและผูกกับบัญชีของคุณ","Enter a code only when activating or renewing. Each code is single-use and linked to your account.")}</p></details>
  <button disabled={busy} className="w-full bg-blue-800 text-white font-bold p-3 rounded-lg disabled:opacity-50">{busy?tr('กำลังตรวจสอบ…','Verifying…'):tr('เข้าสู่ระบบ','Sign in')}</button></form>
