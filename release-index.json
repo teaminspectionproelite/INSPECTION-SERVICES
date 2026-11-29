@@ -1,6 +1,15 @@
 {
-  "latest": "v1.0.259",
+  "latest": "v1.0.260",
   "releases": [
+    {
+      "version": "v1.0.260",
+      "build": 260,
+      "storageSchema": 2,
+      "date": "2026-11-29T04:33:39.620Z",
+      "notes": "List private Capacitor Android test APK in Admin installer downloads",
+      "commit": "154b5d4edb32fed37abf66086140426bb1f749f9",
+      "notesTh": "เพิ่ม Android Capacitor รุ่นทดลองในไฟล์ติดตั้งสำหรับผู้ดูแล ตรวจ SHA-256 ก่อนบันทึก แยกจาก APK เดิมและรุ่นจำหน่าย"
+    },
     {
       "version": "v1.0.259",
       "build": 259,
