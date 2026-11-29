@@ -1,6 +1,14 @@
 {
-  "latest": "v1.0.265",
+  "latest": "v1.0.266",
   "releases": [
+    {
+      "version": "v1.0.266",
+      "build": 266,
+      "storageSchema": 2,
+      "date": "2026-11-29T08:33:14.461Z",
+      "notes": "Guard public releases against private packages and align Capacitor digest verification",
+      "commit": "fbeba25ba47d5ae0c45d396edd83f688ae26b1b8"
+    },
     {
       "version": "v1.0.265",
       "build": 265,
