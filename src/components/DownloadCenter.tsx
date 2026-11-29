@@ -5,7 +5,7 @@ import {hasWindowsProofBridge,verifyWindowsDevice} from '../utils/nativeDevicePr
 import type {AppLanguage} from '../types/inspection';
 
 const packages = ['ProElite-Inspection.msi', 'ProElite-Inspection.apk'] as const;
-const testPackages = ['ProElite-Inspection-TEST.msi', 'ProElite-Inspection-TEST.apk'] as const;
+const testPackages = ['ProElite-Inspection-TEST.msi', 'ProElite-Inspection-TEST.apk', 'ProElite-Inspection-Capacitor-TEST.apk'] as const;
 type PackageName = typeof packages[number] | typeof testPackages[number];
 const buttonStyle = 'rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50';
 type Props = {lang:AppLanguage; api:string; publicKey:string; token:string; onClose:()=>void};
@@ -79,7 +79,7 @@ export function DownloadCenter({lang, api, publicKey, token, onClose}: Props) {
     const controller = new AbortController();
     download.current = controller; setBusy(name); setError(false); setReady(null); setShareError(false); setIntegrity(null); setIntegrityError(false);
     try {
-      const url=name.includes('-TEST.')?testEndpoint+'?platform='+(name.endsWith('.msi')?'windows':'android'):storage+'authenticated/proelite-installers/approved/'+name;
+      const url=name.includes('-TEST.')?testEndpoint+'?platform='+(name.endsWith('.msi')?'windows':name.includes('-Capacitor-')?'capacitor':'android'):storage+'authenticated/proelite-installers/approved/'+name;
       const res = await fetch(url,
         {headers, cache:'no-store', signal:AbortSignal.any([controller.signal, AbortSignal.timeout(120000)])});
       if (!res.ok) {if(res.status===409&&name.includes('-TEST.'))throw Error('INTEGRITY');throw Error();}
@@ -137,7 +137,8 @@ export function DownloadCenter({lang, api, publicKey, token, onClose}: Props) {
     <section className="mt-4 space-y-2 border-t pt-4 text-sm">
       <h3 className="font-bold">{tr('ไฟล์รุ่นทดสอบ — เฉพาะ Admin','Test installers — admin only')}</h3>
       <p className="text-xs">{tr('สำหรับทดสอบเองเท่านั้น Windows ยังไม่เซ็นรับรอง Android ใช้กุญแจทดสอบที่เปลี่ยนได้ ไม่ควรแจกผู้ซื้อ','For your own tests only. Windows is unsigned; Android uses a temporary test key. Do not distribute to buyers.')}</p>
-      {testFailed?<p role="alert">{tr('ตรวจรายการทดสอบไม่ได้','Cannot check test files')} <button type="button" className={buttonStyle} onClick={()=>setAttempt(n=>n+1)}>{tr('ลองอีกครั้ง','Retry')}</button></p>:testPackages.map((file,i)=><div key={file} className="flex items-center justify-between gap-2"><span>{i===0?'Windows · TEST MSI':'Android · TEST APK'}</span>{testAvailable?.includes(file)?<button type="button" disabled={!!busy} className={buttonStyle} onClick={()=>void save(file)}>{busy===file?tr('กำลังเตรียม…','Preparing…'):tr('ดาวน์โหลดรุ่นทดสอบ','Download test')}</button>:<span className="text-xs">{testAvailable?tr('ยังไม่มีไฟล์','Not built yet'):tr('กำลังตรวจสอบ…','Checking…')}</span>}</div>)}
+      {testFailed?<p role="alert">{tr('ตรวจรายการทดสอบไม่ได้','Cannot check test files')} <button type="button" className={buttonStyle} onClick={()=>setAttempt(n=>n+1)}>{tr('ลองอีกครั้ง','Retry')}</button></p>:testPackages.map((file,i)=><div key={file} className="flex items-center justify-between gap-2"><span>{i===0?'Windows · TEST MSI':i===1?'Android · WebView TEST APK':'Android · Capacitor TEST APK'}</span>{testAvailable?.includes(file)?<button type="button" disabled={!!busy} className={buttonStyle} onClick={()=>void save(file)}>{busy===file?tr('กำลังเตรียม…','Preparing…'):tr('ดาวน์โหลดรุ่นทดสอบ','Download test')}</button>:<span className="text-xs">{testAvailable?tr('ยังไม่มีไฟล์','Not built yet'):tr('กำลังตรวจสอบ…','Checking…')}</span>}</div>)}
+      <p className="text-xs text-slate-600">{tr('Capacitor: แอปทดลองแยกจาก Android เดิม ใช้บัญชีทดสอบและแฟ้มจำลองเท่านั้น ยังไม่รับรองการซิงค์ Drive และส่งออกรายงาน','Capacitor: separate experimental app. Use a test account and synthetic work only. Drive sync and report export are not certified.')}</p>
       <div className="rounded-lg border p-3 space-y-1">
         <div className="flex items-center justify-between gap-2"><span className="font-semibold">iPhone / iPad</span><span className="text-xs">{tr('ยังไม่มี IPA พร้อมติดตั้ง','No installable IPA yet')}</span></div>
         <p className="text-xs">{tr('กำลังเตรียมแอป iOS แบบหน้าต่างในตัวโปรแกรม ต้องมีการลงนามและสิทธิ์ติดตั้งจาก Apple ก่อนเปิดไฟล์ดาวน์โหลด','The embedded iOS app pilot requires Apple signing and device distribution approval before downloads can be enabled.')}</p>
