@@ -1,6 +1,14 @@
 {
-  "latest": "v1.0.258",
+  "latest": "v1.0.259",
   "releases": [
+    {
+      "version": "v1.0.259",
+      "build": 259,
+      "storageSchema": 2,
+      "date": "2026-11-29T04:31:21.730Z",
+      "notes": "Authorize isolated Capacitor test uploads without changing existing installer paths",
+      "commit": "6da85a9e03f2cf50a8cf5760f00b9b4848fd23bf"
+    },
     {
       "version": "v1.0.258",
       "build": 258,
