@@ -1,6 +1,15 @@
 {
-  "latest": "v1.0.253",
+  "latest": "v1.0.254",
   "releases": [
+    {
+      "version": "v1.0.254",
+      "build": 254,
+      "storageSchema": 2,
+      "date": "2026-11-29T03:47:34.385Z",
+      "notes": "Remove app-imposed expiry from opt-in remembered sign-in",
+      "commit": "06a6b2c23e1a752cbef7484271a5b2a87cc362a3",
+      "notesTh": "จดจำการเข้าสู่ระบบไม่จำกัดวัน คงการตรวจสิทธิ์ License และการต่ออายุเซสชัน ไม่เก็บรหัสผ่านจริง"
+    },
     {
       "version": "v1.0.253",
       "build": 253,
