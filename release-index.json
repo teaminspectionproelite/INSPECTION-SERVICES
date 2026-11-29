@@ -1,6 +1,15 @@
 {
-  "latest": "v1.0.260",
+  "latest": "v1.0.261",
   "releases": [
+    {
+      "version": "v1.0.261",
+      "build": 261,
+      "storageSchema": 2,
+      "date": "2026-11-29T04:49:59.979Z",
+      "notes": "Add scrollable local account picker to login email field",
+      "commit": "c3066df40f9af647590f4519fcdda73d19c4b7be",
+      "notesTh": "เพิ่มปุ่มเลือกบัญชีที่เคยเข้าสู่ระบบบนเครื่องนี้ เลื่อนเลือกได้ ลบประวัติได้ ไม่เก็บรหัสผ่านหรือแสดงรายชื่อผู้ใช้จากเซิร์ฟเวอร์"
+    },
     {
       "version": "v1.0.260",
       "build": 260,
