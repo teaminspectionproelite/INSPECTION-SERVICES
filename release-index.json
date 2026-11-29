@@ -1,6 +1,15 @@
 {
-  "latest": "v1.0.252",
+  "latest": "v1.0.253",
   "releases": [
+    {
+      "version": "v1.0.253",
+      "build": 253,
+      "storageSchema": 2,
+      "date": "2026-11-29T03:45:20.011Z",
+      "notes": "Add opt-in remember sign-in with seven-day session expiry",
+      "commit": "2f2251be07f67d37e8babb6b29b5189452ffbf8d",
+      "notesTh": "เพิ่มจดจำรหัสผ่านแบบคงเซสชัน 7 วัน ไม่บันทึกรหัสผ่านจริง ล้างเมื่อออกจากระบบหรือเปลี่ยนรหัส"
+    },
     {
       "version": "v1.0.252",
       "build": 252,
