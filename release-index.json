@@ -1,6 +1,15 @@
 {
-  "latest": "v1.0.250",
+  "latest": "v1.0.252",
   "releases": [
+    {
+      "version": "v1.0.252",
+      "build": 252,
+      "storageSchema": 2,
+      "date": "2026-11-29T03:42:24.518Z",
+      "notes": "Connect admin reset action and clarify in-app password change errors",
+      "commit": "588594a3cf7c0a9c226488e3cbc8522bea515d44",
+      "notesTh": "ตั้งรหัสลูกค้าผ่าน Admin โดยไม่ต้องส่งเมล จัดหน้าบัญชีใหม่ และแจ้งสาเหตุการเปลี่ยนรหัส"
+    },
     {
       "version": "v1.0.250",
       "build": 250,
