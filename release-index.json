@@ -1,6 +1,15 @@
 {
-  "latest": "v1.0.255",
+  "latest": "v1.0.256",
   "releases": [
+    {
+      "version": "v1.0.256",
+      "build": 256,
+      "storageSchema": 2,
+      "date": "2026-11-29T03:52:40.779Z",
+      "notes": "Add update button to login header opposite language controls",
+      "commit": "f7579edfcc9e855b9cb871854bb73f2e07e348ef",
+      "notesTh": "เพิ่มปุ่มอัปเดตเวอร์ชันมุมซ้ายบนหน้าเข้าสู่ระบบ อัปเดตได้ก่อน Login ไม่ลบข้อมูลแฟ้มงาน"
+    },
     {
       "version": "v1.0.255",
       "build": 255,
