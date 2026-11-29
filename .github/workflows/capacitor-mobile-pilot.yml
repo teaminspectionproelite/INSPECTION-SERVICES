@@ -24,8 +24,32 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Prepare Android SDK
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Check build toolchain
+        shell: bash
+        run: |
+          node --version
+          npm --version
+          java -version
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$sdk_root" && test -d "$sdk_root"
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$sdkmanager" ]]; then
+            sdkmanager="$(command -v sdkmanager || true)"
+          fi
+          test -x "$sdkmanager" || { echo "::error::Android sdkmanager is missing"; exit 1; }
+          echo "SDKMANAGER=$sdkmanager" >> "$GITHUB_ENV"
+      - name: Prepare Android SDK 36
+        shell: bash
+        run: |
+          # yes receives SIGPIPE after sdkmanager exits; keep sdkmanager's status.
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
       - name: Build existing workspace with local asset paths
         run: |
           node scripts/security-build.mjs source
@@ -35,7 +59,8 @@ jobs:
       - name: Generate experimental Capacitor Android project
         working-directory: mobile/capacitor
         run: |
-          npm install
+          npm install --no-audit --no-fund
+          npx --no-install cap --version
           mkdir -p www
           cp -R ../../dist/. www/
           npx --no-install cap add android
@@ -48,7 +73,8 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           test -s "$apk"
           unzip -tq "$apk"
-          unzip -l "$apk" | grep 'assets/public/index.html'
+          unzip -l "$apk" > "$RUNNER_TEMP/proelite-pilot-apk-entries.txt"
+          grep 'assets/public/index.html' "$RUNNER_TEMP/proelite-pilot-apk-entries.txt"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
           sha256sum "$apk"
       - name: Discard experimental installer
