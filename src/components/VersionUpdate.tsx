@@ -48,7 +48,7 @@ function highlightsFor(releases:Release[],en:boolean){
  return groups;
 }
 
-export function VersionUpdate({lang,onBackup,onPrepare}:{lang:AppLanguage;onBackup:()=>Promise<boolean>;onPrepare:()=>Promise<boolean>}) {
+export function VersionUpdate({lang,onBackup,onPrepare,beforeLogin=false,disabled=false}:{lang:AppLanguage;onBackup?:()=>Promise<boolean>;onPrepare:()=>Promise<boolean>;beforeLogin?:boolean;disabled?:boolean}) {
  const en=lang==='en', tr=(th:string,eng:string)=>en?eng:th;
  const [manifest,setManifest]=useState<Manifest|null>(null);
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false);
@@ -67,19 +67,19 @@ export function VersionUpdate({lang,onBackup,onPrepare}:{lang:AppLanguage;onBack
      setManifest({...m,releases:compatible});setError('');
      // A user who explicitly opens and logs into a newer compatible release
      // should not be sent back to the older pinned release on their next visit.
-     if(compatible.some(r=>r.version===current)){
+     if(!beforeLogin&&compatible.some(r=>r.version===current)){
        try{const pinned=localStorage.getItem(PIN)||'';if(!VERSION.test(pinned)||Number(current.split('.').pop())>Number(pinned.split('.').pop()))localStorage.setItem(PIN,current);}catch{/* storage unavailable */}
      }
    }catch{setManifest(null);setError(tr('ยังตรวจสอบเวอร์ชันล่าสุดไม่ได้','Cannot check the latest version'));}
  }
- useEffect(()=>{if(!current)return;void load();const timer=window.setInterval(()=>void load(),120000);return()=>clearInterval(timer);},[lang]);
+ useEffect(()=>{if(!current)return;void load();const timer=window.setInterval(()=>void load(),120000);return()=>clearInterval(timer);},[lang,beforeLogin]);
  useEffect(()=>{if(!open)return;const key=(e:KeyboardEvent)=>{if(e.key==='Escape')closeDialog();};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[open,busy]);
  if(!current)return null;
  const target=manifest?.releases.find(r=>r.version===manifest.latest&&r.storageSchema===2);
  const newer=!!target&&Number(target.version.split('.').pop())>Number(current.split('.').pop());
  const backed=!!target&&backedVersion===target.version;
  async function backup(){
-   if(busy||!target||!newer)return;
+   if(busy||disabled||beforeLogin||!onBackup||!target||!newer)return;
    const backupFor=target.version;
    setOperation('backup');setBusy(true);setError('');setBackedVersion('');
    try{if(await onBackup())setBackedVersion(backupFor);else setError(tr('ยังไม่ได้สำรองข้อมูล กรุณาลองอีกครั้ง','Backup was not completed. Try again.'));}
@@ -87,8 +87,8 @@ export function VersionUpdate({lang,onBackup,onPrepare}:{lang:AppLanguage;onBack
    finally{setBusy(false);setOperation(null);}
  }
  async function switchVersion(){
-   if(busy||!target||!newer)return;
-   if(!window.confirm(tr('อัปเดตเป็นเวอร์ชันล่าสุดหรือไม่? ระบบจะบันทึกงานลงเครื่องก่อนเปิดเวอร์ชันใหม่ โปรดบันทึกงานร่างและปิดแท็บอื่นก่อน','Update now? Save drafts and close other tabs. The local workspace will be saved before opening the new version.')))return;
+   if(busy||disabled||!target||!newer)return;
+   if(!window.confirm(beforeLogin?tr('เปิดเวอร์ชันล่าสุดหรือไม่? ข้อมูลแฟ้มงานในเครื่องจะไม่ถูกลบ โปรดปิดหน้าต่างงานอื่นก่อน','Open the latest version? Local work will not be deleted. Close other workspace windows first.'):tr('อัปเดตเป็นเวอร์ชันล่าสุดหรือไม่? ระบบจะบันทึกงานลงเครื่องก่อนเปิดเวอร์ชันใหม่ โปรดบันทึกงานร่างและปิดแท็บอื่นก่อน','Update now? Save drafts and close other tabs. The local workspace will be saved before opening the new version.')))return;
    cancelNavigation.current=false;setOperation('update');setBusy(true);setError('');
    try{
      if(!await onPrepare())throw Error('Local save failed');
@@ -98,8 +98,8 @@ export function VersionUpdate({lang,onBackup,onPrepare}:{lang:AppLanguage;onBack
    }catch{setError(tr('ยังอัปเดตไม่ได้ กรุณาตรวจสอบการบันทึกข้อมูลหรือสำรอง JSON ก่อนลองใหม่','Cannot update. Check local saving or export a JSON backup before retrying.'));setBusy(false);setOperation(null);}
  }
  return <>
- <button type="button" onClick={()=>{setOpen(true);setBackedVersion('');void load();}} className={'px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 '+(newer?'bg-orange-50 border-orange-200 text-orange-700':'bg-slate-50 border-slate-200 text-slate-700')}>
-  {current.toUpperCase()} · {tr('อัปเดตเวอร์ชัน','Updates')}{newer&&<span className="w-2 h-2 bg-orange-500 rounded-full" aria-label={tr('มีเวอร์ชันใหม่','New version')}/>}
+ <button type="button" disabled={disabled} onClick={()=>{setOpen(true);setBackedVersion('');void load();}} className={'px-2.5 py-2 rounded-lg border text-xs font-bold flex items-center gap-1.5 flex-wrap disabled:opacity-50 '+(newer?'bg-orange-50 border-orange-200 text-orange-700':'bg-slate-50 border-slate-200 text-slate-700')}>
+  {beforeLogin?<><span>{tr('อัปเดต','Update')}</span><span className="font-normal">{current.toUpperCase()}</span></>:<>{current.toUpperCase()} · {tr('อัปเดตเวอร์ชัน','Updates')}</>}{newer&&<span className="w-2 h-2 bg-orange-500 rounded-full" aria-label={tr('มีเวอร์ชันใหม่','New version')}/>}
  </button>
  {open&&<div className="fixed inset-0 z-[100] bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={tr('อัปเดตเวอร์ชัน','Version updates')} onClick={e=>{if(e.target===e.currentTarget)closeDialog();}}>
  <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-auto">
@@ -124,11 +124,12 @@ export function VersionUpdate({lang,onBackup,onPrepare}:{lang:AppLanguage;onBack
      </details>
    </div>;
  })()}
- <p className="text-xs text-slate-600">{tr('เมื่ออัปเดต ระบบจะบันทึกงานลงเครื่องก่อนโดยอัตโนมัติ โครงการ รูปภาพ และรายงานจะอยู่ในบัญชีเดิมบนเบราว์เซอร์นี้ ไม่ต้องนำเข้าใหม่ สามารถดาวน์โหลดไฟล์สำรองเพิ่มเติมได้ตามต้องการ','Updates save the local workspace before switching. Projects, photos and reports remain in the same account on this browser. A downloadable backup is optional.')}</p>
+ <p className="text-xs text-slate-600">{beforeLogin?tr('อัปเดตหน้าโปรแกรมได้โดยไม่ต้องเข้าสู่ระบบ ไม่ลบแฟ้มงาน รูปภาพ หรือรายงานในบัญชีเดิม การสำรองไฟล์ทำได้หลังเข้าสู่ระบบ','Update the workspace without signing in. Existing projects, photos and reports are retained. Export backups after signing in.'):tr('เมื่ออัปเดต ระบบจะบันทึกงานลงเครื่องก่อนโดยอัตโนมัติ โครงการ รูปภาพ และรายงานจะอยู่ในบัญชีเดิมบนเบราว์เซอร์นี้ ไม่ต้องนำเข้าใหม่ สามารถดาวน์โหลดไฟล์สำรองเพิ่มเติมได้ตามต้องการ','Updates save the local workspace before switching. Projects, photos and reports remain in the same account on this browser. A downloadable backup is optional.')}</p>
  {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
  {busy&&<p className="text-xs text-slate-600">{tr('ปิดหน้าต่างได้ ระบบจะไม่เปลี่ยนเวอร์ชันหากปิดก่อนบันทึกเสร็จ ส่วนการสำรองที่เริ่มแล้วอาจดำเนินต่อ','You can close this dialog. Closing before saving finishes cancels navigation. A backup already started may continue.')}</p>}
  {backed&&<p className="text-sm text-emerald-700">{tr('สร้างไฟล์สำรองเพิ่มเติมแล้ว','Optional backup generated.')}</p>}
- <div className="flex flex-wrap gap-2 justify-end"><button type="button" className="border rounded-lg px-3 py-2 text-sm" onClick={closeDialog}>{tr('อัปเดตภายหลัง','Later')}</button><button type="button" disabled={busy||!newer} onClick={backup} className="bg-blue-100 text-blue-800 rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50">{operation==='backup'?tr('กำลังสำรอง…','Backing up…'):tr('สำรองไฟล์เพิ่มเติม','Export backup')}</button><button type="button" disabled={busy||!newer} onClick={()=>void switchVersion()} className="bg-blue-700 text-white rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50">{operation==='update'?tr('กำลังบันทึกก่อนอัปเดต…','Saving before update…'):tr('อัปเดตเป็นเวอร์ชันล่าสุด','Update to latest')}</button></div>
+ <div className="flex flex-wrap gap-2 justify-end"><button type="button" className="border rounded-lg px-3 py-2 text-sm" onClick={closeDialog}>{tr('อัปเดตภายหลัง','Later')}</button>{!beforeLogin&&onBackup&&<button type="button" disabled={busy||!newer} onClick={backup} className="bg-blue-100 text-blue-800 rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50">{operation==='backup'?tr('กำลังสำรอง…','Backing up…'):tr('สำรองไฟล์เพิ่มเติม','Export backup')}</button>}<button type="button" disabled={busy||disabled||!newer} onClick={()=>void switchVersion()} className="bg-blue-700 text-white rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50">{operation==='update'?tr('กำลังบันทึกก่อนอัปเดต…','Saving before update…'):tr('อัปเดตเป็นเวอร์ชันล่าสุด','Update to latest')}</button></div>
+ {beforeLogin&&<p className="text-xs text-slate-500">{tr('อัปเดตนี้เป็นเวอร์ชันหน้าโปรแกรม ไม่ใช่การติดตั้ง MSI/APK ใหม่','This updates the workspace version, not the installed MSI/APK package.')}</p>}
  </div></div>}
  </>;
 }
