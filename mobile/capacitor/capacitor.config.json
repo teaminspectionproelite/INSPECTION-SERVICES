@@ -1,0 +1,11 @@
+{
+  "appId": "com.teaminspectionproelite.inspection.pilot",
+  "appName": "ProElite Inspection Pilot",
+  "webDir": "www",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "iosScheme": "capacitor",
+    "cleartext": false
+  }
+}
