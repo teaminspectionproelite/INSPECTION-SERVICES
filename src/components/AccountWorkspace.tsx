@@ -5,6 +5,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import App from '../App';
 import { DownloadCenter } from './DownloadCenter';
 import { appRoot } from '../utils/installApp';
+import { VersionUpdate } from './VersionUpdate';
 import { importLegacyAdminProjects } from '../utils/legacyAdminProjects';
 import { PasswordChangeDialog } from './PasswordChangeDialog';
 import { AdminLicensePanel } from './AdminLicensePanel';
@@ -196,7 +197,7 @@ export default function AccountWorkspace(){
  },[session?.user.id]);
  if(restoring)return <main className="min-h-screen bg-slate-100 flex items-center justify-center p-4"><section className="bg-white rounded-xl border p-6 text-center"><h1 className="font-bold text-blue-950">TEAM INSPECTION PRO ELITE</h1><p role="status" className="text-sm text-slate-600 mt-3">{tr("กำลังตรวจสอบบัญชีและเปิดแฟ้มงานเดิม…","Verifying your account and opening your workspace…")}</p></section></main>;
  if(!session)return <main className="min-h-screen bg-slate-100 flex items-center justify-center p-4"><section className="bg-white border border-slate-200 rounded-2xl shadow-lg w-full max-w-md p-6 space-y-4">
- <div className="flex justify-end gap-1" role="group" aria-label={tr('ภาษา','Language')}>{(['th','en'] as const).map(code=><button key={code} type="button" aria-pressed={lang===code} onClick={()=>changeLang(code)} className={'rounded-lg border px-3 py-1.5 text-xs font-bold '+(lang===code?'bg-blue-800 text-white border-blue-800':'bg-white text-slate-600 border-slate-300')}>{code==='th'?'ไทย · TH':'EN · English'}</button>)}</div>
+ <div className="flex items-start justify-between gap-2 flex-wrap"><VersionUpdate lang={lang} beforeLogin disabled={busy||restoring} onPrepare={async()=>{const state=workspaceStatus();return !state.pending&&!state.failed&&!live.current;}}/><div className="flex justify-end gap-1 ml-auto" role="group" aria-label={tr('ภาษา','Language')}>{(['th','en'] as const).map(code=><button key={code} type="button" aria-pressed={lang===code} onClick={()=>changeLang(code)} className={'rounded-lg border px-3 py-1.5 text-xs font-bold '+(lang===code?'bg-blue-800 text-white border-blue-800':'bg-white text-slate-600 border-slate-300')}>{code==='th'?'ไทย · TH':'EN · English'}</button>)}</div></div>
  <div className="flex items-center gap-3"><img className="rounded-xl" src={new URL("product-icons/home-192.png",appRoot).href} width="48" height="48" alt=""/><h1 className="text-xl font-bold text-blue-950">ProElite Inspection</h1></div><p className="text-sm text-slate-600">{tr("เข้าสู่ระบบเพื่อเปิดพื้นที่งานส่วนตัวบนอุปกรณ์นี้","Sign in to open your private workspace on this device.")}</p>
  <form onSubmit={login} className="space-y-3"><label className="block text-sm font-medium">{tr("อีเมล","Email")}<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)} className="block w-full border rounded-lg p-2 mt-1"/></label>
  <label className="block text-sm font-medium">{tr("รหัสผ่าน","Password")}<input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} className="block w-full border rounded-lg p-2 mt-1"/></label>
