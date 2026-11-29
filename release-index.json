@@ -1,6 +1,15 @@
 {
-  "latest": "v1.0.261",
+  "latest": "v1.0.264",
   "releases": [
+    {
+      "version": "v1.0.264",
+      "build": 264,
+      "storageSchema": 2,
+      "date": "2026-11-29T05:31:48.364Z",
+      "notes": "Verify narrow AI Studio shell exception while preserving native navigation restrictions",
+      "commit": "8bf4d1638ab55217624298a0d261be6b4753de4b",
+      "notesTh": "แก้ชุดทดสอบที่ขัดกับปุ่มรับ API Key ให้เปิดเฉพาะ Google AI Studio จากการกดของผู้ใช้ คงการปิดกั้นเว็บอื่น"
+    },
     {
       "version": "v1.0.261",
       "build": 261,
