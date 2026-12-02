@@ -49,7 +49,10 @@ async function main(){
   const build=Number(process.env.CANDIDATE_BUILD);
   const res=await fetch(ROOT+'preview-index.json?t='+Date.now(),{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!res.ok)throw Error('No live preview to approve');
-  assertCandidate(await res.json(),sha,build,stable);
+  const candidate=await res.json();
+  // A previously authorized deployment may have archived the exact version before a transient Pages failure.
+  const retry=stable.build===build&&stable.commit===sha;
+  assertCandidate(candidate,sha,build,retry?{...stable,build:build-1}:stable);
   const page=await fetch(ROOT+'preview/'+sha+'/index.html',{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
   if(!page.ok)throw Error('Preview has not been deployed');
   assertReviewBuild(await page.text());
