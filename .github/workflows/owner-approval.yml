@@ -1,0 +1,46 @@
+name: Process ProElite owner approval
+on:
+  schedule:
+    - cron: '2-57/5 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: proelite-owner-approval-poll
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Request deployment only for the exact owner-approved candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate="$(node scripts/verify-owner-approval.mjs --poll)"
+          if [[ "$candidate" == null ]]; then
+            echo "No owner-approved release pending."
+            exit 0
+          fi
+          sha="$(jq -er '.sha' <<< "$candidate")"
+          build="$(jq -er '.build' <<< "$candidate")"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ && "$build" =~ ^[0-9]+$ ]]
+          # Do not disrupt a running or queued preview or publication.
+          for status in queued in_progress waiting requested pending; do
+            count="$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-pages.yml/runs" -f status="$status" -f per_page=1 --jq .total_count)"
+            if [[ "$count" != 0 ]]; then
+              echo "Pages deployment already active; leave approval pending."
+              exit 0
+            fi
+          done
+          jq -n --arg sha "$sha" --arg build "$build" '{event_type:"proelite-approved",client_payload:{bundle_sha:$sha,candidate_build:$build}}' |
+            gh api --method POST "repos/$GITHUB_REPOSITORY/dispatches" --input -
+          echo "Requested deployment of owner-approved build $build."
