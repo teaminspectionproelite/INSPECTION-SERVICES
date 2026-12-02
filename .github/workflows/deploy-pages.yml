@@ -1,7 +1,7 @@
 name: Deploy Inspection Services to GitHub Pages
 on:
   repository_dispatch:
-    types: [proelite-candidate]
+    types: [proelite-candidate, proelite-approved]
   workflow_dispatch:
     inputs:
       bundle_sha:
@@ -31,16 +31,17 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner
+    if: github.ref == 'refs/heads/main' && ((github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner) || (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved' && github.actor == 'github-actions[bot]'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pages: read
     env:
       BUNDLE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.bundle_sha || inputs.bundle_sha }}
-      PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
-      PREVIEW: ${{ github.event_name == 'repository_dispatch' || inputs.preview == true }}
-      CANDIDATE_BUILD: ${{ inputs.candidate_build }}
+      PUBLISH: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved') }}
+      PREVIEW: ${{ (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-candidate') || (github.event_name == 'workflow_dispatch' && inputs.preview == true) }}
+      CANDIDATE_BUILD: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.candidate_build || inputs.candidate_build }}
+      QUEUED_APPROVAL: ${{ github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,6 +54,7 @@ jobs:
           [[ "$BUNDLE_SHA" =~ ^[0-9a-f]{40}$ ]]
           [[ "$PUBLISH" != true || "$PREVIEW" != true ]]
           [[ -z "$CANDIDATE_BUILD" || ( "$PUBLISH" == true && "$CANDIDATE_BUILD" =~ ^[0-9]+$ ) ]]
+          if [[ "$QUEUED_APPROVAL" == true ]]; then node scripts/verify-owner-approval.mjs "$BUNDLE_SHA" "$CANDIDATE_BUILD"; fi
           git fetch --no-tags origin refs/heads/prepared-web
           test "$(git rev-parse FETCH_HEAD)" = "$BUNDLE_SHA"
           git ls-tree -r "$BUNDLE_SHA" | awk '$1 != "100644" {bad=1} END {exit bad}'
@@ -79,6 +81,7 @@ jobs:
           fi
           node scripts/security-build.mjs archive dist
           if [[ "$PUBLISH" == true ]]; then
+            if [[ "$QUEUED_APPROVAL" == true ]]; then node scripts/verify-owner-approval.mjs "$BUNDLE_SHA" "$CANDIDATE_BUILD"; fi
             git -C "$ARCHIVE_DIR" add -f versions release-index.json
             if ! git -C "$ARCHIVE_DIR" diff --cached --quiet; then
               git -C "$ARCHIVE_DIR" commit -m "Archive approved Pages build ${CANDIDATE_BUILD:-$GITHUB_RUN_NUMBER}"
@@ -101,6 +104,18 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved'
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved'
+        with:
+          node-version: '22'
+      - name: Recheck owner authorization before deployment
+        if: github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved'
+        env:
+          APPROVAL_SHA: ${{ github.event.client_payload.bundle_sha }}
+          APPROVAL_BUILD: ${{ github.event.client_payload.candidate_build }}
+        run: node scripts/verify-owner-approval.mjs "$APPROVAL_SHA" "$APPROVAL_BUILD"
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
