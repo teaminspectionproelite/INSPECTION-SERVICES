@@ -1,5 +1,7 @@
 name: Deploy Inspection Services to GitHub Pages
 on:
+  repository_dispatch:
+    types: [proelite-candidate]
   workflow_dispatch:
     inputs:
       bundle_sha:
@@ -11,6 +13,15 @@ on:
         required: false
         type: boolean
         default: false
+      preview:
+        description: 'Deploy admin review build without updating the approved release'
+        required: false
+        type: boolean
+        default: false
+      candidate_build:
+        description: 'Exact review version number, filled automatically by Version Center'
+        required: false
+        type: string
 permissions:
   contents: read
   pages: write
@@ -25,28 +36,30 @@ jobs:
     permissions:
       contents: write
       pages: read
+    env:
+      BUNDLE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.bundle_sha || inputs.bundle_sha }}
+      PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true }}
+      PREVIEW: ${{ github.event_name == 'repository_dispatch' || inputs.preview == true }}
+      CANDIDATE_BUILD: ${{ inputs.candidate_build }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Verify and unpack the owner-selected static bundle
-        env:
-          BUNDLE_SHA: ${{ inputs.bundle_sha }}
         shell: bash
         run: |
           set -euo pipefail
           [[ "$BUNDLE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$PUBLISH" != true || "$PREVIEW" != true ]]
+          [[ -z "$CANDIDATE_BUILD" || ( "$PUBLISH" == true && "$CANDIDATE_BUILD" =~ ^[0-9]+$ ) ]]
           git fetch --no-tags origin refs/heads/prepared-web
           test "$(git rev-parse FETCH_HEAD)" = "$BUNDLE_SHA"
           git ls-tree -r "$BUNDLE_SHA" | awk '$1 != "100644" {bad=1} END {exit bad}'
           mkdir dist
           git archive "$BUNDLE_SHA" | tar -x -C dist
           node scripts/security-build.mjs prepared dist
-      - name: Archive immutable release and assemble Pages site
-        env:
-          BUNDLE_SHA: ${{ inputs.bundle_sha }}
-          PUBLISH: ${{ inputs.publish }}
+      - name: Assemble approved or admin review site
         shell: bash
         run: |
           set -euo pipefail
@@ -54,30 +67,34 @@ jobs:
           export RELEASE_METADATA_REF="$BUNDLE_SHA"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git ls-remote --exit-code --heads origin refs/heads/pages-versions; then
-            git fetch origin refs/heads/pages-versions
-            git worktree add --detach "$ARCHIVE_DIR" FETCH_HEAD
+          git fetch --no-tags origin refs/heads/pages-versions
+          git worktree add --detach "$ARCHIVE_DIR" FETCH_HEAD
+          if [[ "$PREVIEW" == true ]]; then
+            node scripts/review-pages.mjs preview
+          elif [[ "$PUBLISH" == true && -n "$CANDIDATE_BUILD" ]]; then
+            node scripts/review-pages.mjs verify
+            GITHUB_RUN_NUMBER="$CANDIDATE_BUILD" node scripts/archive-pages.mjs
           else
-            code=$?
-            if [ "$code" -ne 2 ]; then exit "$code"; fi
-            git worktree add --detach "$ARCHIVE_DIR" "$GITHUB_SHA"
-            git -C "$ARCHIVE_DIR" rm -r --quiet -- .
+            node scripts/archive-pages.mjs
           fi
-          node scripts/archive-pages.mjs
           node scripts/security-build.mjs archive dist
-          git -C "$ARCHIVE_DIR" add -f versions release-index.json
-          if [[ "$PUBLISH" == "true" ]] && ! git -C "$ARCHIVE_DIR" diff --cached --quiet; then
-            git -C "$ARCHIVE_DIR" commit -m "Archive Pages build $GITHUB_RUN_NUMBER"
-            git -C "$ARCHIVE_DIR" push origin HEAD:refs/heads/pages-versions
+          if [[ "$PUBLISH" == true ]]; then
+            git -C "$ARCHIVE_DIR" add -f versions release-index.json
+            if ! git -C "$ARCHIVE_DIR" diff --cached --quiet; then
+              git -C "$ARCHIVE_DIR" commit -m "Archive approved Pages build ${CANDIDATE_BUILD:-$GITHUB_RUN_NUMBER}"
+              git -C "$ARCHIVE_DIR" push origin HEAD:refs/heads/pages-versions
+            fi
+          else
+            echo "Approved release branch is unchanged."
           fi
       - uses: actions/configure-pages@v5
-        if: inputs.publish
+        if: github.event_name == 'repository_dispatch' || inputs.publish || inputs.preview
       - uses: actions/upload-pages-artifact@v3
-        if: inputs.publish
+        if: github.event_name == 'repository_dispatch' || inputs.publish || inputs.preview
         with:
           path: dist
   deploy:
-    if: inputs.publish
+    if: github.event_name == 'repository_dispatch' || inputs.publish || inputs.preview
     needs: build
     runs-on: ubuntu-latest
     environment:
