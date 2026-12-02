@@ -1,3 +1,34 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ProElite Inspection</title><link rel="manifest" href="./proelite.webmanifest"><link rel="apple-touch-icon" href="./product-icons/home-180.png"><link rel="icon" href="./product-icons/home-32.png"><meta name="theme-color" content="#142857"><meta name="apple-mobile-web-app-title" content="ProElite"></head><body style="font:16px system-ui;padding:24px"><h1>TEAM INSPECTION PRO ELITE</h1><p id="status">กำลังเปิดเวอร์ชันที่คุณเลือกไว้…</p><script>
-(async()=>{try{const r=await fetch('./release-index.json',{cache:'no-store'});if(!r.ok)throw Error('Release index unavailable');const m=await r.json();const valid=v=>/^v1\.0\.\d+$/.test(v)&&m.releases.some(x=>x.version===v);if(!valid(m.latest))throw Error('Invalid release');const build=v=>Number(v.split('.').pop());const minLoginUpdateBuild=256;let selected=null;try{selected=localStorage.getItem('tis_preferred_release_v1');}catch{}if(!selected||!valid(selected)||(build(m.latest)>=minLoginUpdateBuild&&build(selected)<minLoginUpdateBuild)){selected=m.latest;try{localStorage.setItem('tis_preferred_release_v1',selected);}catch{}}if(!valid(selected))throw Error('Selected version unavailable');location.replace('./versions/'+selected+'/');}catch(e){document.getElementById('status').textContent='ไม่สามารถเปิดเวอร์ชันที่เลือกได้ กรุณาโหลดหน้าใหม่ หรือติดต่อผู้ดูแลระบบ';}})();
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ProElite Inspection</title><link rel="manifest" href="./proelite.webmanifest"><link rel="apple-touch-icon" href="./product-icons/home-180.png"><link rel="icon" href="./product-icons/home-32.png"><meta name="theme-color" content="#142857"><meta name="apple-mobile-web-app-title" content="ProElite"></head><body style="font:16px system-ui;padding:24px"><h1>TEAM INSPECTION PRO ELITE</h1><p id="status">กำลังตรวจสอบและเปิดเวอร์ชันที่อนุมัติแล้ว…</p><script>
+(async()=>{
+ const status=document.getElementById('status');
+ const root=new URL('./',location.href);
+ const valid=v=>typeof v==='string'&&/^v1\.0\.\d+$/.test(v)&&Number(v.split('.').pop())>=218;
+ async function ready(v){
+  try{
+   if(!valid(v))return false;
+   const base=new URL('versions/'+v+'/',root);
+   const response=await fetch(new URL('index.html',base),{cache:'no-store',signal:AbortSignal.timeout(8000)});
+   if(!response.ok)return false;
+   const html=await response.text(),src=html.match(/<script\b[^>]*\bsrc=["'](\.\/assets\/[\w.-]+\.js)["'][^>]*>/i)?.[1];
+   if(!src||!html.includes('id="root"'))return false;
+   const asset=await fetch(new URL(src,base),{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(8000)});
+   return asset.ok&&!/text\/html/i.test(asset.headers.get('Content-Type')||'');
+  }catch{return false;}
+ }
+ try{
+  const r=await fetch(new URL('release-index.json',root),{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!r.ok)throw Error('Release index unavailable');
+  const m=await r.json();
+  const releases=Array.isArray(m.releases)?m.releases.filter(x=>x&&x.storageSchema===2&&valid(x.version)):[];
+  if(!releases.some(x=>x.version===m.latest))throw Error('Invalid release');
+  let pinned='';try{pinned=localStorage.getItem('tis_preferred_release_v1')||'';}catch{}
+  const choices=[...new Set([m.latest,...(releases.some(x=>x.version===pinned)?[pinned]:[]),...releases.slice(0,3).map(x=>x.version)])];
+  for(const v of choices){
+   if(!await ready(v))continue;
+   try{localStorage.setItem('tis_preferred_release_v1',v);}catch{}
+   location.replace(new URL('versions/'+v+'/',root));return;
+  }
+  throw Error('No deployed compatible release');
+ }catch{status.textContent='ยังเปิดเวอร์ชันที่อนุมัติแล้วไม่ได้ กรุณาโหลดหน้าใหม่ ข้อมูลเดิมไม่ถูกลบ';}
+})();
 </script></body></html>
