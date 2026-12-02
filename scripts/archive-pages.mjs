@@ -32,9 +32,16 @@ const MIN_WORKSPACE_BUILD=218;
 const canOpenWorkspace=r=>r.storageSchema===2&&r.build>=MIN_WORKSPACE_BUILD;
 const compatible=releases.filter(canOpenWorkspace);
 if(!compatible.length)throw Error('No authenticated releases');
+// Keep the complete immutable history in pages-versions, but only ship the
+// most recent compatible application bundles on Pages. Older entry URLs
+// redirect to the approved launcher; historical customer viewers stay live.
+const LIVE_WORKSPACE_LIMIT=10;
+const live=compatible.slice(0,LIVE_WORKSPACE_LIMIT);
+const liveVersions=new Set(live.map(r=>r.version));
+console.log('Pages workspace bundles:',live.length,'of',compatible.length,'compatible archives; historical viewers retained');
 const manifest={latest:compatible[0].version,releases};
 fs.writeFileSync(index,JSON.stringify(manifest,null,2)+'\n');
-// Root is a launcher; all program builds remain available at their version-specific paths.
+// Root is a launcher; the newest approved release and recent fallbacks stay live.
 fs.rmSync('dist',{recursive:true,force:true});
 fs.cpSync(path.join(versions,manifest.latest),'dist',{recursive:true});
 fs.mkdirSync('dist/versions',{recursive:true});
@@ -46,11 +53,11 @@ for(const release of releases){
  if(fs.existsSync(releaseDir)){removeLegacyPrototypes(releaseDir);removePublishedMaps(releaseDir);}
 }
 removeLegacyPrototypes('dist');removePublishedMaps('dist');
-for(const release of compatible)fs.cpSync(path.join(versions,release.version),path.join('dist/versions',release.version),{recursive:true});
-// Keep incompatible historical app bundles in the release archive branch (not in Pages).
-// Their old entry URLs redirect to the root launcher, whose manifest excludes unsafe pins.
+for(const release of live)fs.cpSync(path.join(versions,release.version),path.join('dist/versions',release.version),{recursive:true});
+// Keep older and incompatible application bundles in the archive branch.
+// Their entry URLs redirect to the approved root launcher without clearing data.
 // Preserve historical customer-report URLs for authenticated releases.
-for(const release of releases.filter(r=>!canOpenWorkspace(r))){
+for(const release of releases.filter(r=>!liveVersions.has(r.version))){
  const oldPath=path.join('dist/versions',release.version);fs.mkdirSync(oldPath,{recursive:true});
  fs.writeFileSync(path.join(oldPath,'index.html'),'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../../"><p>กรุณาเข้าสู่ระบบผ่าน <a href="../../">เว็บไซต์หลัก</a></p>');
 }
