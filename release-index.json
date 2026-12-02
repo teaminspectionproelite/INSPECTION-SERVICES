@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.266",
+  "latest": "v1.0.268",
   "releases": [
+    {
+      "version": "v1.0.268",
+      "build": 268,
+      "storageSchema": 2,
+      "date": "2026-12-02T10:49:06.339Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "4330c102f9dbc630842757641e7392c2dfc8de9f",
+      "notesTh": "แปลข้อความตรวจบ้านและรายงานเป็นภาษาอังกฤษ เก็บต้นฉบับภาษาไทย และตรวจคำแปลก่อนส่งรายงานให้ลูกค้า",
+      "notesEn": "English project and report translations preserve the original Thai text. Review translated findings and names before sharing a report."
+    },
     {
       "version": "v1.0.266",
       "build": 266,
