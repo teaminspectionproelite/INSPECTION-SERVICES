@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '2-57/5 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/owner-approval.yml'
+      - 'scripts/verify-owner-approval.mjs'
 permissions:
   contents: write
   actions: read
@@ -26,6 +31,13 @@ jobs:
         run: |
           set -euo pipefail
           candidate="$(node scripts/verify-owner-approval.mjs --poll)"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # Exercise the actual queue endpoint on configuration changes; never dispatch from this test.
+            code="$(curl -sS --max-time 12 -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://teaminspectionproelite.github.io' -H 'apikey: sb_publishable_v-AeQKI2OT9QRGVP1HVHbQ_STCiFAnk' -H 'Content-Type: application/json' -d '{}' 'https://geleptwbxjoumxyxbhqa.supabase.co/functions/v1/proelite-version-center')"
+            [[ "$code" == 401 ]]
+            echo "Queue endpoint and anonymous write rejection verified; no deployment requested."
+            exit 0
+          fi
           if [[ "$candidate" == null ]]; then
             echo "No owner-approved release pending."
             exit 0
@@ -33,6 +45,12 @@ jobs:
           sha="$(jq -er '.sha' <<< "$candidate")"
           build="$(jq -er '.build' <<< "$candidate")"
           [[ "$sha" =~ ^[0-9a-f]{40}$ && "$build" =~ ^[0-9]+$ ]]
+          # Never publish a superseded staged build.
+          head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/prepared-web" --jq .object.sha)"
+          if [[ "$head" != "$sha" ]]; then
+            echo "Approved candidate is no longer the prepared branch head. Review the new preview."
+            exit 0
+          fi
           # Do not disrupt a running or queued preview or publication.
           for status in queued in_progress waiting requested pending; do
             count="$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-pages.yml/runs" -f status="$status" -f per_page=1 --jq .total_count)"
