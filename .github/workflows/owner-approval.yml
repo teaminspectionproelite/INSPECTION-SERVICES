@@ -9,8 +9,7 @@ on:
       - '.github/workflows/owner-approval.yml'
       - 'scripts/verify-owner-approval.mjs'
 permissions:
-  contents: write
-  actions: read
+  contents: read
 concurrency:
   group: proelite-owner-approval-poll
   cancel-in-progress: false
@@ -19,12 +18,16 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    outputs:
+      sha: ${{ steps.approval.outputs.sha }}
+      build: ${{ steps.approval.outputs.build }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Request deployment only for the exact owner-approved candidate
+      - name: Resolve exact owner-approved candidate
+        id: approval
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -54,14 +57,20 @@ jobs:
             echo "Approved candidate is not on the prepared branch. No deployment requested."
             exit 0
           fi
-          # Do not disrupt a running or queued preview or publication.
-          for status in queued in_progress waiting requested pending; do
-            count="$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/deploy-pages.yml/runs" -f status="$status" -f per_page=1 --jq .total_count)"
-            if [[ "$count" != 0 ]]; then
-              echo "Pages deployment already active; leave approval pending."
-              exit 0
-            fi
-          done
-          jq -n --arg sha "$sha" --arg build "$build" '{event_type:"proelite-approved",client_payload:{bundle_sha:$sha,candidate_build:$build}}' |
-            gh api --method POST "repos/$GITHUB_REPOSITORY/dispatches" --input -
-          echo "Requested deployment of owner-approved build $build."
+          # Serialize with the shared github-pages concurrency group in the
+          # called workflow, rather than blocking on a potentially stale run.
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Owner approval verified for build $build."
+  publish:
+    needs: check
+    if: needs.check.outputs.sha != ''
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-pages.yml
+    with:
+      bundle_sha: ${{ needs.check.outputs.sha }}
+      candidate_build: ${{ needs.check.outputs.build }}
+      owner_queue: true
