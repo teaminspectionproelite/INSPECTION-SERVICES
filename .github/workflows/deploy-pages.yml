@@ -56,7 +56,13 @@ jobs:
           [[ -z "$CANDIDATE_BUILD" || ( "$PUBLISH" == true && "$CANDIDATE_BUILD" =~ ^[0-9]+$ ) ]]
           if [[ "$QUEUED_APPROVAL" == true ]]; then node scripts/verify-owner-approval.mjs "$BUNDLE_SHA" "$CANDIDATE_BUILD"; fi
           git fetch --no-tags origin refs/heads/prepared-web
-          test "$(git rev-parse FETCH_HEAD)" = "$BUNDLE_SHA"
+          if [[ "$QUEUED_APPROVAL" == true ]]; then
+            # The owner approved this immutable bundle, not a moving branch head.
+            # Keep requiring the live preview and server-side approval checks.
+            git merge-base --is-ancestor "$BUNDLE_SHA" FETCH_HEAD
+          else
+            test "$(git rev-parse FETCH_HEAD)" = "$BUNDLE_SHA"
+          fi
           git ls-tree -r "$BUNDLE_SHA" | awk '$1 != "100644" {bad=1} END {exit bad}'
           mkdir dist
           git archive "$BUNDLE_SHA" | tar -x -C dist
