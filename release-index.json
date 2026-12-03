@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.270",
+  "latest": "v1.0.271",
   "releases": [
+    {
+      "version": "v1.0.271",
+      "build": 271,
+      "storageSchema": 2,
+      "date": "2026-12-03T15:35:32.780Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "dc5d9058980838d62e1ba849e5645069a2c6eb87",
+      "notesTh": "แสดงเปอร์เซ็นต์คำแปลสะสม รอแปลต่อเมื่อจำกัดชั่วคราวและยกเลิกได้ ปรับชื่อไฟล์รายงานอังกฤษและตาราง Word ให้พอดีหน้า A4",
+      "notesEn": "Bounded translation retries with saved progress and cancellation, English report filenames and compact A4 Word detail tables."
+    },
     {
       "version": "v1.0.270",
       "build": 270,
