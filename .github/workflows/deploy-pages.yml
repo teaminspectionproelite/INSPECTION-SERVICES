@@ -2,6 +2,17 @@ name: Deploy Inspection Services to GitHub Pages
 on:
   repository_dispatch:
     types: [proelite-candidate, proelite-approved]
+  workflow_call:
+    inputs:
+      bundle_sha:
+        required: true
+        type: string
+      candidate_build:
+        required: true
+        type: string
+      owner_queue:
+        required: true
+        type: boolean
   workflow_dispatch:
     inputs:
       bundle_sha:
@@ -31,17 +42,17 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && ((github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner) || (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved' && github.actor == 'github-actions[bot]'))
+    if: github.ref == 'refs/heads/main' && ((github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner) || (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved' && github.actor == 'github-actions[bot]') || (github.workflow == 'Process ProElite owner approval' && inputs.owner_queue == true))
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pages: read
     env:
       BUNDLE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.bundle_sha || inputs.bundle_sha }}
-      PUBLISH: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved') }}
+      PUBLISH: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved') || (github.workflow == 'Process ProElite owner approval' && inputs.owner_queue == true) }}
       PREVIEW: ${{ (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-candidate') || (github.event_name == 'workflow_dispatch' && inputs.preview == true) }}
       CANDIDATE_BUILD: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.candidate_build || inputs.candidate_build }}
-      QUEUED_APPROVAL: ${{ github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved' }}
+      QUEUED_APPROVAL: ${{ (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved') || (github.workflow == 'Process ProElite owner approval' && inputs.owner_queue == true) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -97,13 +108,13 @@ jobs:
             echo "Approved release branch is unchanged."
           fi
       - uses: actions/configure-pages@v5
-        if: github.event_name == 'repository_dispatch' || inputs.publish || inputs.preview
+        if: github.event_name == 'repository_dispatch' || inputs.publish || inputs.preview || (github.workflow == 'Process ProElite owner approval' && inputs.owner_queue == true)
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'repository_dispatch' || inputs.publish || inputs.preview
+        if: github.event_name == 'repository_dispatch' || inputs.publish || inputs.preview || (github.workflow == 'Process ProElite owner approval' && inputs.owner_queue == true)
         with:
           path: dist
   deploy:
-    if: github.event_name == 'repository_dispatch' || inputs.publish || inputs.preview
+    if: github.event_name == 'repository_dispatch' || inputs.publish || inputs.preview || (github.workflow == 'Process ProElite owner approval' && inputs.owner_queue == true)
     needs: build
     runs-on: ubuntu-latest
     environment:
@@ -111,16 +122,16 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-        if: github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved'
+        if: (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved') || (github.workflow == 'Process ProElite owner approval' && inputs.owner_queue == true)
       - uses: actions/setup-node@v4
-        if: github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved'
+        if: (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved') || (github.workflow == 'Process ProElite owner approval' && inputs.owner_queue == true)
         with:
           node-version: '22'
       - name: Recheck owner authorization before deployment
-        if: github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved'
+        if: (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved') || (github.workflow == 'Process ProElite owner approval' && inputs.owner_queue == true)
         env:
-          APPROVAL_SHA: ${{ github.event.client_payload.bundle_sha }}
-          APPROVAL_BUILD: ${{ github.event.client_payload.candidate_build }}
+          APPROVAL_SHA: ${{ github.event.client_payload.bundle_sha || inputs.bundle_sha }}
+          APPROVAL_BUILD: ${{ github.event.client_payload.candidate_build || inputs.candidate_build }}
         run: node scripts/verify-owner-approval.mjs "$APPROVAL_SHA" "$APPROVAL_BUILD"
       - name: Deploy
         id: deployment
