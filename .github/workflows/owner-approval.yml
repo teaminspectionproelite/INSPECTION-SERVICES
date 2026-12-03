@@ -35,8 +35,7 @@ jobs:
             # Exercise the actual queue endpoint on configuration changes; never dispatch from this test.
             code="$(curl -sS --max-time 12 -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://teaminspectionproelite.github.io' -H 'apikey: sb_publishable_v-AeQKI2OT9QRGVP1HVHbQ_STCiFAnk' -H 'Content-Type: application/json' -d '{}' 'https://geleptwbxjoumxyxbhqa.supabase.co/functions/v1/proelite-version-center')"
             [[ "$code" == 401 ]]
-            echo "Queue endpoint and anonymous write rejection verified; no deployment requested."
-            exit 0
+            echo "Queue endpoint and anonymous write rejection verified. Continue only if an exact owner approval exists."
           fi
           if [[ "$candidate" == null ]]; then
             echo "No owner-approved release pending."
@@ -45,10 +44,14 @@ jobs:
           sha="$(jq -er '.sha' <<< "$candidate")"
           build="$(jq -er '.build' <<< "$candidate")"
           [[ "$sha" =~ ^[0-9a-f]{40}$ && "$build" =~ ^[0-9]+$ ]]
-          # Never publish a superseded staged build.
+          # An approved immutable commit can precede the prepared head, but
+          # must belong to that branch. The deploy job rechecks the live
+          # preview identity and exact server approval before publication.
           head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/prepared-web" --jq .object.sha)"
-          if [[ "$head" != "$sha" ]]; then
-            echo "Approved candidate is no longer the prepared branch head. Review the new preview."
+          [[ "$head" =~ ^[0-9a-f]{40}$ ]]
+          relation="$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$head" --jq .status)"
+          if [[ "$relation" != ahead && "$relation" != identical ]]; then
+            echo "Approved candidate is not on the prepared branch. No deployment requested."
             exit 0
           fi
           # Do not disrupt a running or queued preview or publication.
