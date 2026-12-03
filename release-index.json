@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.268",
+  "latest": "v1.0.270",
   "releases": [
+    {
+      "version": "v1.0.270",
+      "build": 270,
+      "storageSchema": 2,
+      "date": "2026-12-03T01:24:40.957Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "bbae0ed2d878921aa4efeadacc19847109bfbb95",
+      "notesTh": "ลดขนาดการเผยแพร่เว็บโดยไม่ลบประวัติและลิงก์รายงานลูกค้า",
+      "notesEn": "Reduce Pages deployment size and retain release history and customer report links."
+    },
     {
       "version": "v1.0.268",
       "build": 268,
