@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.274",
+  "latest": "v1.0.275",
   "releases": [
+    {
+      "version": "v1.0.275",
+      "build": 275,
+      "storageSchema": 2,
+      "date": "2026-12-12T16:57:39.765Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "8714c0b7721800343e120b54d56e7deea244aef4",
+      "notesTh": "แสดงแฟ้มในเครื่องพร้อมจำนวน Defect และส่งขึ้น Drive ได้หลายแฟ้มโดยเก็บต้นฉบับ",
+      "notesEn": "Show local projects and defect counts, and upload selected projects without removing local copies."
+    },
     {
       "version": "v1.0.274",
       "build": 274,
