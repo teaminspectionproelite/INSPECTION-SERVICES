@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.271",
+  "latest": "v1.0.272",
   "releases": [
+    {
+      "version": "v1.0.272",
+      "build": 272,
+      "storageSchema": 2,
+      "date": "2026-12-12T02:00:53.717Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "bfa39076417b74fd8c6064fb662d5bb3c23be43f",
+      "notesTh": "แก้ชื่อชั้นและโซนมาตรฐานเป็น EN ทันที ลดหน่วยความจำสะสมจากคิวบันทึกซ้ำ โดยคงข้อมูลและรูปภาพเดิม",
+      "notesEn": "Show standard floor and zone names in English immediately and reduce memory pressure from queued saves while preserving original data and photos."
+    },
     {
       "version": "v1.0.271",
       "build": 271,
