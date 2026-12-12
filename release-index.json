@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.272",
+  "latest": "v1.0.274",
   "releases": [
+    {
+      "version": "v1.0.274",
+      "build": 274,
+      "storageSchema": 2,
+      "date": "2026-12-12T16:22:30.593Z",
+      "notes": "Prepare individual Drive projects for an administrator rollout",
+      "commit": "d4c5386bbfdbcbb2ba722ac6e46fee1176f369af",
+      "notesTh": "ผู้ดูแลเลือกใช้ Drive รายแฟ้มเพื่อรับส่งเฉพาะงานที่เลือก เก็บต้นฉบับในเครื่องและกลับไปสำรองทั้งคลังได้",
+      "notesEn": "Individual Drive projects for administrators. Transfer selected work, keep local originals and switch back to full backups."
+    },
     {
       "version": "v1.0.272",
       "build": 272,
