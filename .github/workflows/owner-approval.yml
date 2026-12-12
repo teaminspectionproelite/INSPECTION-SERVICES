@@ -1,5 +1,7 @@
 name: Process ProElite owner approval
 on:
+  repository_dispatch:
+    types: [proelite-candidate]
   schedule:
     - cron: '2-57/5 * * * *'
   workflow_dispatch:
@@ -11,13 +13,13 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: proelite-owner-approval-poll
+  group: proelite-owner-approval-${{ github.event_name == 'repository_dispatch' && 'preview-watch' || 'poll' }}
   cancel-in-progress: false
 jobs:
   check:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: ${{ github.event_name == 'repository_dispatch' && 25 || 3 }}
     outputs:
       sha: ${{ steps.approval.outputs.sha }}
       build: ${{ steps.approval.outputs.build }}
@@ -30,10 +32,38 @@ jobs:
         id: approval
         env:
           GH_TOKEN: ${{ github.token }}
+          WATCH_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.bundle_sha || '' }}
         shell: bash
         run: |
           set -euo pipefail
-          candidate="$(node scripts/verify-owner-approval.mjs --poll)"
+          # A new preview starts a bounded watcher immediately, without relying
+          # on GitHub's delayed scheduled runs. No credential is added.
+          if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then
+            [[ "$WATCH_SHA" =~ ^[0-9a-f]{40}$ ]]
+            candidate=null
+            for ((attempt=0; attempt<40; attempt++)); do
+              head="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/prepared-web" --jq .object.sha)"
+              if [[ "$head" != "$WATCH_SHA" ]]; then
+                echo "Preview superseded; the latest preview has its own watcher."
+                exit 0
+              fi
+              if result="$(node scripts/verify-owner-approval.mjs --poll)"; then
+                if [[ "$result" != null ]]; then
+                  if [[ "$(jq -er '.sha' <<< "$result")" == "$WATCH_SHA" ]]; then
+                    candidate="$result"
+                    break
+                  fi
+                  echo "A different preview is approved; leave it to the approval poll."
+                  exit 0
+                fi
+              else
+                echo "Approval service temporarily unavailable; retrying."
+              fi
+              if ((attempt<39)); then sleep 30; fi
+            done
+          else
+            candidate="$(node scripts/verify-owner-approval.mjs --poll)"
+          fi
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             # Exercise the actual queue endpoint on configuration changes; never dispatch from this test.
             code="$(curl -sS --max-time 12 -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://teaminspectionproelite.github.io' -H 'apikey: sb_publishable_v-AeQKI2OT9QRGVP1HVHbQ_STCiFAnk' -H 'Content-Type: application/json' -d '{}' 'https://geleptwbxjoumxyxbhqa.supabase.co/functions/v1/proelite-version-center')"
