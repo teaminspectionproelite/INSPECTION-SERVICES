@@ -48,10 +48,10 @@ jobs:
       contents: write
       pages: read
     env:
-      BUNDLE_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.bundle_sha || inputs.bundle_sha }}
+      BUNDLE_SHA: ${{ inputs.owner_queue == true && inputs.bundle_sha || (github.event_name == 'repository_dispatch' && github.event.client_payload.bundle_sha || inputs.bundle_sha) }}
       PUBLISH: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish == true) || (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved') || (github.workflow == 'Process ProElite owner approval' && inputs.owner_queue == true) }}
-      PREVIEW: ${{ (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-candidate') || (github.event_name == 'workflow_dispatch' && inputs.preview == true) }}
-      CANDIDATE_BUILD: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.candidate_build || inputs.candidate_build }}
+      PREVIEW: ${{ inputs.owner_queue != true && ((github.event_name == 'repository_dispatch' && github.event.action == 'proelite-candidate') || (github.event_name == 'workflow_dispatch' && inputs.preview == true)) }}
+      CANDIDATE_BUILD: ${{ inputs.owner_queue == true && inputs.candidate_build || (github.event_name == 'repository_dispatch' && github.event.client_payload.candidate_build || inputs.candidate_build) }}
       QUEUED_APPROVAL: ${{ (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved') || (github.workflow == 'Process ProElite owner approval' && inputs.owner_queue == true) }}
     steps:
       - uses: actions/checkout@v4
@@ -130,8 +130,8 @@ jobs:
       - name: Recheck owner authorization before deployment
         if: (github.event_name == 'repository_dispatch' && github.event.action == 'proelite-approved') || (github.workflow == 'Process ProElite owner approval' && inputs.owner_queue == true)
         env:
-          APPROVAL_SHA: ${{ github.event.client_payload.bundle_sha || inputs.bundle_sha }}
-          APPROVAL_BUILD: ${{ github.event.client_payload.candidate_build || inputs.candidate_build }}
+          APPROVAL_SHA: ${{ inputs.owner_queue == true && inputs.bundle_sha || github.event.client_payload.bundle_sha || inputs.bundle_sha }}
+          APPROVAL_BUILD: ${{ inputs.owner_queue == true && inputs.candidate_build || github.event.client_payload.candidate_build || inputs.candidate_build }}
         run: node scripts/verify-owner-approval.mjs "$APPROVAL_SHA" "$APPROVAL_BUILD"
       - name: Deploy
         id: deployment
