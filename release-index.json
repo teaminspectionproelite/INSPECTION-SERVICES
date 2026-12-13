@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.276",
+  "latest": "v1.0.277",
   "releases": [
+    {
+      "version": "v1.0.277",
+      "build": 277,
+      "storageSchema": 2,
+      "date": "2026-12-13T01:14:32.544Z",
+      "notes": "Prepare reviewed ProElite Drive recovery build",
+      "commit": "cd7dc31036039daa39ab9ffbb15570229932d657",
+      "notesTh": "เลือกใช้ฉบับ Drive โดยเก็บสำเนาก่อนอัปเดต หรือคืนพื้นที่หลังตรวจสำเนาที่โหลดกลับได้",
+      "notesEn": "Use the Drive version with a local recovery copy, or free space only after verifying a restorable Drive backup."
+    },
     {
       "version": "v1.0.276",
       "build": 276,
