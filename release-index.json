@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.282",
+  "latest": "v1.0.283",
   "releases": [
+    {
+      "version": "v1.0.283",
+      "build": 283,
+      "storageSchema": 2,
+      "date": "2026-12-13T12:39:05.686Z",
+      "notes": "Prepare admin preview: save inspection additions separately on iPad",
+      "commit": "41d2e547d84bb149744eb29ba6fc1633b6c881f3",
+      "notesTh": "รุ่นทดสอบแอดมินสำหรับเก็บรูปและดีเฟคเพิ่มบน iPad โดยไม่แก้แฟ้มเดิม",
+      "notesEn": "Admin preview for on-device inspection additions; original project remains unchanged."
+    },
     {
       "version": "v1.0.282",
       "build": 282,
