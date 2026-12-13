@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.279",
+  "latest": "v1.0.280",
   "releases": [
+    {
+      "version": "v1.0.280",
+      "build": 280,
+      "storageSchema": 2,
+      "date": "2026-12-13T07:46:18.861Z",
+      "notes": "Prepare read-only single-project recovery for iPad",
+      "commit": "932e0344e09b392341dfa93b7d1635f0a3418be4",
+      "notesTh": "เพิ่มโหมดสำรองแฟ้มในเครื่องแบบอ่านอย่างเดียว ไม่เปิดพื้นที่งานเต็ม ไม่ซิงค์ Drive หรือเขียนทับข้อมูลเดิม",
+      "notesEn": "Add authenticated read-only recovery and export for one local project without loading the full workspace."
+    },
     {
       "version": "v1.0.279",
       "build": 279,
