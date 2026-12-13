@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.281",
+  "latest": "v1.0.282",
   "releases": [
+    {
+      "version": "v1.0.282",
+      "build": 282,
+      "storageSchema": 2,
+      "date": "2026-12-13T08:18:05.762Z",
+      "notes": "Prepare one-file streaming local backup",
+      "commit": "79a94ce269c2e488e95142dcf6da65fd228c73e1",
+      "notesTh": "เพิ่มการสร้างไฟล์สำรองเดียวอัตโนมัติบนเครื่อง ตรวจแต่ละส่วนก่อนดาวน์โหลด ไม่แก้ต้นฉบับและไม่ส่งขึ้น Drive",
+      "notesEn": "Build one local recovery JSON automatically with staged disk writes and chunk verification, without touching the source project or Drive."
+    },
     {
       "version": "v1.0.281",
       "build": 281,
