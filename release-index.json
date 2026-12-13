@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.278",
+  "latest": "v1.0.279",
   "releases": [
+    {
+      "version": "v1.0.279",
+      "build": 279,
+      "storageSchema": 2,
+      "date": "2026-12-13T06:41:57.221Z",
+      "notes": "Prepare ProElite iPad safe startup",
+      "commit": "64e06fd85fa65e10cdb2504368a8cf67da1e9ff4",
+      "notesTh": "เปิดหน้ารวมแฟ้มก่อนบน iPad ไม่เปิดแปลนเดิมหรือซิงค์ Drive อัตโนมัติขณะเข้า โดยไม่เปลี่ยนไฟล์งานเดิม",
+      "notesEn": "Use a lighter sign-in startup on iPad without opening the old plan or automatically syncing Drive."
+    },
     {
       "version": "v1.0.278",
       "build": 278,
