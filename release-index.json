@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.277",
+  "latest": "v1.0.278",
   "releases": [
+    {
+      "version": "v1.0.278",
+      "build": 278,
+      "storageSchema": 2,
+      "date": "2026-12-13T01:47:15.476Z",
+      "notes": "Prepare verified Drive download retry",
+      "commit": "f9ca6e07f0b3d04d9406f0084fc603ef97b52694",
+      "notesTh": "แสดงจำนวนรูปที่ตรวจแล้วระหว่างโหลดแฟ้มจาก Drive และลองอ่านเฉพาะไฟล์ที่ติดขัดเมื่อเน็ตสะดุด",
+      "notesEn": "Show verified Drive download progress and retry only the interrupted file."
+    },
     {
       "version": "v1.0.277",
       "build": 277,
