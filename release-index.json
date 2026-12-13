@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.280",
+  "latest": "v1.0.281",
   "releases": [
+    {
+      "version": "v1.0.281",
+      "build": 281,
+      "storageSchema": 2,
+      "date": "2026-12-13T08:03:33.946Z",
+      "notes": "Prepare lossless multipart local project recovery",
+      "commit": "9694b672b2f24ec1e178d49b736be5a3ff6d6b2f",
+      "notesTh": "สำรองแฟ้มใหญ่บน iPad แบบแบ่งส่วน พร้อมไฟล์รายการและค่าตรวจสอบแต่ละส่วน โดยไม่แก้ต้นฉบับหรือบีบรูป",
+      "notesEn": "Export large local iPad projects as lossless parts with an assembly manifest and per-part hashes."
+    },
     {
       "version": "v1.0.280",
       "build": 280,
