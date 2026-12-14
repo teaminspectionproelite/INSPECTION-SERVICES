@@ -47,15 +47,18 @@ async function main(){
   }finally{fs.rmSync(temp,{recursive:true,force:true});}
  }else if(mode==='verify'){
   const build=Number(process.env.CANDIDATE_BUILD);
-  const res=await fetch(ROOT+'preview-index.json?t='+Date.now(),{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
-  if(!res.ok)throw Error('No live preview to approve');
-  const candidate=await res.json();
-  // A previously authorized deployment may have archived the exact version before a transient Pages failure.
-  const retry=stable.build===build&&stable.commit===sha;
-  assertCandidate(candidate,sha,build,retry?{...stable,build:build-1}:stable);
-  const page=await fetch(ROOT+'preview/'+sha+'/index.html',{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
-  if(!page.ok)throw Error('Preview has not been deployed');
-  assertReviewBuild(await page.text());
+  // Only the queued, separately reauthorized job may retry an already archived exact bundle.
+  // Do not ask a mutable preview pointer to prove the identity of this immutable archive.
+  const retry=process.env.QUEUED_APPROVAL==='true'&&stable.build===build&&stable.commit===sha;
+  if(!retry){
+   const res=await fetch(ROOT+'preview-index.json?t='+Date.now(),{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
+   if(!res.ok)throw Error('No live preview to approve');
+   const candidate=await res.json();
+   assertCandidate(candidate,sha,build,stable);
+   const page=await fetch(ROOT+'preview/'+sha+'/index.html',{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)});
+   if(!page.ok)throw Error('Preview has not been deployed');
+   assertReviewBuild(await page.text());
+  }
   assertReviewBuild(fs.readFileSync('dist/index.html','utf8'));
  }else throw Error('Unknown review operation');
 }
