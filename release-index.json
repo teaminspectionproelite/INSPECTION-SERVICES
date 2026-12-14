@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.308",
+  "latest": "v1.0.314",
   "releases": [
+    {
+      "version": "v1.0.314",
+      "build": 314,
+      "storageSchema": 2,
+      "date": "2026-12-14T16:46:59.787Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "a989fe6d69ae9aa86ac4f14c57cc05e305af8409",
+      "notesTh": "ตรวจความเข้ากันของรูปก่อนสลับรุ่น โดยคงตัวกันไฟล์หายและไม่แตะแฟ้มในเครื่อง",
+      "notesEn": "Verify version media compatibility without bypassing the existing update or data-safety gates."
+    },
     {
       "version": "v1.0.308",
       "build": 308,
