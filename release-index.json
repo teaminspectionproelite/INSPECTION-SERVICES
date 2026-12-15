@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.343",
+  "latest": "v1.0.344",
   "releases": [
+    {
+      "version": "v1.0.344",
+      "build": 344,
+      "storageSchema": 2,
+      "date": "2026-12-15T11:57:56.354Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "67d8c8b479366d6a225ac0a8552122001431e121",
+      "notesTh": "แก้รุ่นลูกค้าค้างตอนเตรียมออฟไลน์ และให้ไอคอนเดิมเปิดรุ่นที่เตรียมแล้วได้เมื่อตัดเน็ต",
+      "notesEn": "Fix offline workspace preparation and let the existing Home Screen icon reopen a prepared release offline."
+    },
     {
       "version": "v1.0.343",
       "build": 343,
