@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.336",
+  "latest": "v1.0.337",
   "releases": [
+    {
+      "version": "v1.0.337",
+      "build": 337,
+      "storageSchema": 2,
+      "date": "2026-12-15T07:47:49.756Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "622907f0a5797b79e5cb2d55d6507eb530ac54e8",
+      "notesTh": "รุ่นทดลองผ่านการสร้างและตรวจไฟล์ รอเจ้าของตรวจรับ",
+      "notesEn": "Verified review build awaiting owner approval"
+    },
     {
       "version": "v1.0.336",
       "build": 336,
