@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.340",
+  "latest": "v1.0.341",
   "releases": [
+    {
+      "version": "v1.0.341",
+      "build": 341,
+      "storageSchema": 2,
+      "date": "2026-12-15T09:59:47.694Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "9fd5d45d7829bfdbca5e7fd62595d815cbdb1b19",
+      "notesTh": "ย้ายเปิดสำเนาจากข้อมูลสำรองเดิมขึ้นแถบไฟล์ และเลื่อน TH/EN เข้ามาชิดกลุ่มเครื่องมือ",
+      "notesEn": "Group older-backup copies with the other file tools and bring TH/EN closer in the header."
+    },
     {
       "version": "v1.0.340",
       "build": 340,
