@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.346",
+  "latest": "v1.0.347",
   "releases": [
+    {
+      "version": "v1.0.347",
+      "build": 347,
+      "storageSchema": 2,
+      "date": "2026-12-15T17:24:21.654Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "924c0642bf647a50e9b0a810c48fe55f35bc2b9a",
+      "notesTh": "แก้การแปลค้างเมื่อ AI ตอบไม่ครบ เก็บคำแปลที่ผ่าน และพาไปปุ่มแปลต่อเมื่อกดดาวน์โหลดรายงานหรือสร้างเว็บลูกค้าก่อนแปลครบ",
+      "notesEn": "Recover incomplete English translation batches and navigate to preparation when report or customer website export needs translated text."
+    },
     {
       "version": "v1.0.346",
       "build": 346,
