@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.344",
+  "latest": "v1.0.346",
   "releases": [
+    {
+      "version": "v1.0.346",
+      "build": 346,
+      "storageSchema": 2,
+      "date": "2026-12-15T12:18:37.692Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "7f043c4e19d79beba3f2889ea35a82f2bc1d5efe",
+      "notesTh": "หน้า Drive เหลือโหลดแฟ้มที่เลือกและทยอยแสดงรูป โหมดออฟไลน์เลือกจากแฟ้มในแอปและโหลดรูปต้นฉบับกับแปลนให้ครบ ปรับคู่มือไทยและอังกฤษ",
+      "notesEn": "Keep Drive downloads on demand, prepare only projects already in the app from the offline switch, and update the bilingual guide."
+    },
     {
       "version": "v1.0.344",
       "build": 344,
