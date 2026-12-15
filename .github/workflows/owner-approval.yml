@@ -6,6 +6,11 @@ on:
     - cron: '2-57/5 * * * *'
   workflow_dispatch:
     inputs:
+      dry_run:
+        description: Verify dispatch access without publishing
+        required: false
+        type: boolean
+        default: false
       expected_sha:
         description: Exact approved preview commit (optional for manual queue checks)
         required: false
@@ -41,12 +46,17 @@ jobs:
         id: approval
         env:
           GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
           EXPECTED_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.expected_sha || '' }}
           EXPECTED_BUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.expected_build || '' }}
           WATCH_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.bundle_sha || '' }}
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$DRY_RUN" == true ]]; then
+            echo "Dispatch access verified. No release will be published in dry run."
+            exit 0
+          fi
           # A new preview starts a bounded watcher immediately, without relying
           # on GitHub's delayed scheduled runs. No credential is added.
           if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then
@@ -78,7 +88,8 @@ jobs:
             # Exercise the actual queue endpoint on configuration changes; never dispatch from this test.
             code="$(curl -sS --max-time 12 -o /dev/null -w '%{http_code}' -X POST -H 'Origin: https://teaminspectionproelite.github.io' -H 'apikey: sb_publishable_v-AeQKI2OT9QRGVP1HVHbQ_STCiFAnk' -H 'Content-Type: application/json' -d '{}' 'https://geleptwbxjoumxyxbhqa.supabase.co/functions/v1/proelite-version-center')"
             [[ "$code" == 401 ]]
-            echo "Queue endpoint and anonymous write rejection verified. Continue only if an exact owner approval exists."
+            echo "Queue endpoint and anonymous write rejection verified. Configuration changes never publish."
+            exit 0
           fi
           if [[ "$candidate" == null ]]; then
             echo "No owner-approved release pending."
