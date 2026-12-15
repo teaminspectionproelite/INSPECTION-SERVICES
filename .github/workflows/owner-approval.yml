@@ -5,6 +5,15 @@ on:
   schedule:
     - cron: '2-57/5 * * * *'
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact approved preview commit (optional for manual queue checks)
+        required: false
+        type: string
+      expected_build:
+        description: Exact approved preview build (optional for manual queue checks)
+        required: false
+        type: string
   push:
     branches: [main]
     paths:
@@ -32,6 +41,8 @@ jobs:
         id: approval
         env:
           GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.expected_sha || '' }}
+          EXPECTED_BUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.expected_build || '' }}
           WATCH_SHA: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.bundle_sha || '' }}
         shell: bash
         run: |
@@ -53,8 +64,7 @@ jobs:
                     candidate="$result"
                     break
                   fi
-                  echo "A different preview is approved; leave it to the approval poll."
-                  exit 0
+                  echo "Another candidate is approved; keep watching this preview without publishing the other candidate."
                 fi
               else
                 echo "Approval service temporarily unavailable; retrying."
@@ -77,6 +87,14 @@ jobs:
           sha="$(jq -er '.sha' <<< "$candidate")"
           build="$(jq -er '.build' <<< "$candidate")"
           [[ "$sha" =~ ^[0-9a-f]{40}$ && "$build" =~ ^[0-9]+$ ]]
+          # An event from the app must match the current approval exactly. Manual runs without inputs still check the queue.
+          if [[ -n "$EXPECTED_SHA" || -n "$EXPECTED_BUILD" ]]; then
+            [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ && "$EXPECTED_BUILD" =~ ^[0-9]+$ ]]
+            if [[ "$sha" != "$EXPECTED_SHA" || "$build" != "$EXPECTED_BUILD" ]]; then
+              echo "This event no longer matches the current owner approval. No deployment requested."
+              exit 0
+            fi
+          fi
           # An approved immutable commit can precede the prepared head, but
           # must belong to that branch. The deploy job rechecks the live
           # preview identity and exact server approval before publication.
