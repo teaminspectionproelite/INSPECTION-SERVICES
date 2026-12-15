@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.339",
+  "latest": "v1.0.340",
   "releases": [
+    {
+      "version": "v1.0.340",
+      "build": 340,
+      "storageSchema": 2,
+      "date": "2026-12-15T09:50:31.009Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "384a22d1057ab18730ac804f978e4359719d9838",
+      "notesTh": "เพิ่มชุดการตั้งค่าจาก Drive ให้ลูกค้า ใช้เฉพาะชุดของบัญชีตนเอง ไม่รวมรหัส API หรือแฟ้มงาน",
+      "notesEn": "Buyers can save or apply personal Drive settings presets. API keys and project files are excluded."
+    },
     {
       "version": "v1.0.339",
       "build": 339,
