@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.341",
+  "latest": "v1.0.343",
   "releases": [
+    {
+      "version": "v1.0.343",
+      "build": 343,
+      "storageSchema": 2,
+      "date": "2026-12-15T10:44:59.859Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "e026c8e8f8e2350817e3f5ac5bfc4dbc80e5ff2d",
+      "notesTh": "เพิ่มลิงก์เปิดเว็บลูกค้าในหน้าติดตั้งสำหรับผู้ดูแล แยกจากปุ่มดาวน์โหลด Android และ iOS",
+      "notesEn": "Add stable customer web links to the Android and iOS rows in the admin installer dialog."
+    },
     {
       "version": "v1.0.341",
       "build": 341,
