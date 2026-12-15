@@ -5,7 +5,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.mode !== 'navigate' || event.request.method !== 'GET' ||
       url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) return;
-  if(fieldScope&&url.pathname===root.pathname&&url.searchParams.get('fieldqa')==='1')return;
+  if(fieldScope&&url.pathname===root.pathname&&isFieldNavigation(url))return;
   const page = url.pathname.slice(root.pathname.length);
   if (!/^(?:versions\/v1\.0\.\d+\/)?(?:index\.html)?$/.test(page)) return;
   event.respondWith(fetch(event.request).catch(() => new Response(
@@ -14,10 +14,11 @@ self.addEventListener('fetch', event => {
   )));
 });
 
-// QA-only offline app shell. This caches static files from the exact preview,
+// Explicit admin preview offline app shell. This caches static files from the exact preview,
 // never authenticated responses, Drive files, inspection data or AI traffic.
 const fieldScope=/\/preview\/[0-9a-f]{40}\/$/.test(root.pathname);
 const fieldCache='proelite-field:'+root.pathname;
+const isFieldNavigation=url=>url.searchParams.get('fieldqa')==='1'||url.searchParams.get('fieldpilot')==='1';
 const fieldFiles=()=>[root.href,...(self.PROELITE_FIELD_SHELL||[]).map(p=>new URL(p,root).href)];
 self.addEventListener('message',event=>{
  if(!fieldScope||event.data!=='PREPARE_INSPECTION_SHELL'||!event.ports?.[0])return;
@@ -40,7 +41,7 @@ self.addEventListener('fetch',event=>{
  if(!fieldScope||event.request.method!=='GET')return;
  const url=new URL(event.request.url);
  if(url.origin!==root.origin||!url.pathname.startsWith(root.pathname))return;
- const isShell=event.request.mode==='navigate'&&url.pathname===root.pathname&&url.searchParams.get('fieldqa')==='1';
+ const isShell=event.request.mode==='navigate'&&url.pathname===root.pathname&&isFieldNavigation(url);
  const staticAsset=fieldFiles().slice(1).includes(url.href);
  if(!isShell&&!staticAsset)return;
  event.respondWith((async()=>{
@@ -52,4 +53,4 @@ self.addEventListener('fetch',event=>{
  })());
 });
 
-self.PROELITE_FIELD_SHELL=["assets/docx-preview-B-QBNvjU.js","assets/es-Df_p6E3Y.js","assets/flashraw-C8GYiUt3.wasm","assets/flashraw_bindgen_gpu-D9KAHDlY.js","assets/flashraw_bindgen_jxl-CBymPLCc.js","assets/flashraw_bindgen_threads-EdWTt3lT.js","assets/flashraw_bindgen_threads_jxl-Bc4crtg9.js","assets/flashraw_simd-Cqf5Vs2d.wasm","assets/flashraw_simd_gpu-B-p8BQW7.wasm","assets/flashraw_simd_jxl-77VViXUN.wasm","assets/flashraw_simd_threads-C8Xz5H4x.wasm","assets/flashraw_simd_threads_jxl-DVSv04mw.wasm","assets/fontkit.es-CLBs0npq.js","assets/index-DMLpN8F0.css","assets/index-oDca9Wkx.js","assets/index.es-BWUyS2Pw.js","assets/pako-CY-034Dj.js","assets/pdf-DFbfpema.js","assets/pdf.worker.min-BpjT7ScC.js","assets/pdf.worker.min-Cr_QfRGn.mjs","assets/purify.es-BE41VYJF.js","assets/recoveryDiskWriter.worker-CS3dnswL.js","assets/thread-worker.browser-BbFoNDWM.js","assets/worker-entry.browser-CdvgySM4.js","assets/worker.browser-DQzUmKgv.js","assets/xlsx-DFCGu4-A.js"];
+self.PROELITE_FIELD_SHELL=["assets/docx-preview--IkmoUw6.js","assets/es-C4D_J5jH.js","assets/flashraw-C8GYiUt3.wasm","assets/flashraw_bindgen_gpu-D9KAHDlY.js","assets/flashraw_bindgen_jxl-CBymPLCc.js","assets/flashraw_bindgen_threads-EdWTt3lT.js","assets/flashraw_bindgen_threads_jxl-Bc4crtg9.js","assets/flashraw_simd-Cqf5Vs2d.wasm","assets/flashraw_simd_gpu-B-p8BQW7.wasm","assets/flashraw_simd_jxl-77VViXUN.wasm","assets/flashraw_simd_threads-C8Xz5H4x.wasm","assets/flashraw_simd_threads_jxl-DVSv04mw.wasm","assets/fontkit.es-UiYHhdX5.js","assets/index-DMLpN8F0.css","assets/index-rLqXqP59.js","assets/index.es-CFJb_RFz.js","assets/pako-CSTRsOo9.js","assets/pdf-DFbfpema.js","assets/pdf.worker.min-BpjT7ScC.js","assets/pdf.worker.min-Cr_QfRGn.mjs","assets/purify.es-BE41VYJF.js","assets/recoveryDiskWriter.worker-CS3dnswL.js","assets/thread-worker.browser-BbFoNDWM.js","assets/worker-entry.browser-CdvgySM4.js","assets/worker.browser-DQzUmKgv.js","assets/xlsx-DFCGu4-A.js"];
