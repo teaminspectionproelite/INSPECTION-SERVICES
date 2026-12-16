@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.353",
+  "latest": "v1.0.354",
   "releases": [
+    {
+      "version": "v1.0.354",
+      "build": 354,
+      "storageSchema": 2,
+      "date": "2026-12-16T07:16:26.061Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "7c080aebb871a491ec53cf914e790cb9a813a16e",
+      "notesTh": "หน้ากู้แฟ้มบน iPad ตรวจหารุ่นอนุมัติอีกครั้งเมื่อกลับเข้าแอป และเปิดรุ่นใหม่ได้อัตโนมัติเมื่อไม่มีงานกำลังบันทึกและรองรับรูปเดิม",
+      "notesEn": "Refresh approved release metadata and allow recovery screens to open a verified compatible update when no local work is in flight."
+    },
     {
       "version": "v1.0.353",
       "build": 353,
