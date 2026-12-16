@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.350",
+  "latest": "v1.0.352",
   "releases": [
+    {
+      "version": "v1.0.352",
+      "build": 352,
+      "storageSchema": 2,
+      "date": "2026-12-16T05:55:40.213Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "92b9650f83e612aa70d205e52f2fcd77297fd5b2",
+      "notesTh": "แก้ iPad ที่มีทั้งรูปฝังและรูปจัดเก็บแล้วให้จัดรูปเพื่อเปิดแฟ้มได้โดยตรวจรูปเดิมในบัญชี ไม่ลบต้นฉบับ รวมการปรับ AI วิเคราะห์ภาพ",
+      "notesEn": "Repair mixed embedded and already-stored photos on iPad without dropping verified photo references, and include improved image analysis."
+    },
     {
       "version": "v1.0.350",
       "build": 350,
