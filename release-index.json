@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.356",
+  "latest": "v1.0.357",
   "releases": [
+    {
+      "version": "v1.0.357",
+      "build": 357,
+      "storageSchema": 2,
+      "date": "2026-12-16T08:12:31.885Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "cec70b0d11a7d2b6cb9371294696b2575ed31bd7",
+      "notesTh": "AI ยึดข้อความบนรูปก่อน ตามด้วยจุดมาร์กและภาพเปล่า ลอง Gemini สำรองได้หนึ่งครั้งเมื่อโมเดลแรกตอบไม่ทัน",
+      "notesEn": "Prioritize on-photo text, then marked regions, then the unmarked image, and leave time for one backup Gemini model when the first times out."
+    },
     {
       "version": "v1.0.356",
       "build": 356,
