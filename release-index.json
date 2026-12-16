@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.352",
+  "latest": "v1.0.353",
   "releases": [
+    {
+      "version": "v1.0.353",
+      "build": 353,
+      "storageSchema": 2,
+      "date": "2026-12-16T06:07:30.792Z",
+      "notes": "Prepare reviewed ProElite web bundle",
+      "commit": "e3462f908fe5da0dc398f34dcad73235c730a303",
+      "notesTh": "ซ่อมการเปิดแฟ้ม iPad ซ้ำได้เมื่อมีสำเนากู้คืนเดิม เก็บสำเนาเดิมและสร้างสำเนาใหม่ก่อนบันทึกโดยไม่เขียนทับ",
+      "notesEn": "Allow repeat iPad photo repair by retaining the original backup and archiving a new snapshot before the atomic workspace commit."
+    },
     {
       "version": "v1.0.352",
       "build": 352,
