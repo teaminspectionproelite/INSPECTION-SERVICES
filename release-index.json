@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.360",
+  "latest": "v1.0.361",
   "releases": [
+    {
+      "version": "v1.0.361",
+      "build": 361,
+      "storageSchema": 2,
+      "date": "2026-12-30T03:12:18.788Z",
+      "notes": "Review bilingual client honorific controls for inspection report",
+      "commit": "39513e9e7bdf030932c18b83ef29a710cc1566f0",
+      "notesTh": "เพิ่มตัวเลือกคำนำหน้าชื่อเจ้าของบ้านแยกไทย/อังกฤษ แยกต่อคน ไม่มีคำนำหน้า หรือกำหนดเอง พร้อมตัวอย่างและใช้กับเนื้อหารายงาน PDF/Word/Excel โดยชื่อเดิมไม่เปลี่ยน",
+      "notesEn": "Select per-client Thai and English honorifics, no title, or a custom title with live preview for standard report exports without changing names in source data."
+    },
     {
       "version": "v1.0.360",
       "build": 360,
