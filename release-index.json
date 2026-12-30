@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.358",
+  "latest": "v1.0.359",
   "releases": [
+    {
+      "version": "v1.0.359",
+      "build": 359,
+      "storageSchema": 2,
+      "date": "2026-12-30T02:36:38.603Z",
+      "notes": "Prepare reviewed ProElite web bundle: bilingual report hotfix based on V1.0.358",
+      "commit": "c819fda426b33f92b84cf0958b2346f25d844146",
+      "notesTh": "เว็บไซต์รายงานใหม่สลับไทย/อังกฤษได้ทั้งเนื้อหาและป้ายรูปที่แก้ไขได้ พร้อมใช้คำวิศวกรรมที่สุภาพแทน Poor/Poorly โดยไม่เปลี่ยนข้อมูลเดิม",
+      "notesEn": "New customer websites switch Thai/English content and editable photo labels; use precise neutral engineering terminology instead of Poor/Poorly. Existing report links and original data remain unchanged."
+    },
     {
       "version": "v1.0.358",
       "build": 358,
