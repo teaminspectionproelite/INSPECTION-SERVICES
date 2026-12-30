@@ -1,6 +1,16 @@
 {
-  "latest": "v1.0.359",
+  "latest": "v1.0.360",
   "releases": [
+    {
+      "version": "v1.0.360",
+      "build": 360,
+      "storageSchema": 2,
+      "date": "2026-12-30T02:58:33.824Z",
+      "notes": "Review iPad online recovery and dashboard version update",
+      "commit": "1f72384d7882912082a85d6838de7d1c33c97650",
+      "notesTh": "แก้การเชื่อม Google Drive ใหม่หลังออฟไลน์ เพิ่มทางกลับออนไลน์โดยรักษาแฟ้มและรูปที่ยังไม่ซิงก์ และตรวจ/อัปเดตเวอร์ชันจากแดชบอร์ดเมื่อมีเน็ตโดยไม่ต้องออกจากระบบ",
+      "notesEn": "Retry Drive authorization after offline failures, retain pending local work on online resume, and allow safe dashboard updates when connected without signing out."
+    },
     {
       "version": "v1.0.359",
       "build": 359,
